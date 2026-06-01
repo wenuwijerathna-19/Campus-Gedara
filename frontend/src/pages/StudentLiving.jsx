@@ -7,6 +7,14 @@ import PackageRecommendations from './PackageRecommendations'
 
 const StudentLiving = () => {
     const [activeTab, setActiveTab] = useState('accommodation')
+    const [visitedTabs, setVisitedTabs] = useState(['accommodation'])
+
+    const handleTabChange = (id) => {
+        setActiveTab(id)
+        if (!visitedTabs.includes(id)) {
+            setVisitedTabs(prev => [...prev, id])
+        }
+    }
 
     const tabs = [
         {
@@ -59,7 +67,7 @@ const StudentLiving = () => {
                         {tabs.map(({ id, label, icon: Icon, description }) => (
                             <button
                                 key={id}
-                                onClick={() => setActiveTab(id)}
+                                onClick={() => handleTabChange(id)}
                                 className={`p-6 rounded-xl transition-all duration-300 ${activeTab === id
                                     ? 'bg-indigo-600 dark:bg-dark-accent text-white shadow-lg shadow-indigo-200 dark:shadow-none scale-[1.02]'
                                     : 'bg-transparent text-slate-600 dark:text-dark-text-muted hover:bg-slate-50 dark:hover:bg-dark-bg'
@@ -91,10 +99,26 @@ const StudentLiving = () => {
 
                 {/* Tab Content */}
                 <div className="animate-fade-in">
-                    {activeTab === 'packages' && <PackageRecommendations />}
-                    {activeTab === 'accommodation' && <AccommodationList />}
-                    {activeTab === 'food' && <FoodList />}
-                    {activeTab === 'transportation' && <TransportationList />}
+                    {visitedTabs.includes('packages') && (
+                        <div className={activeTab === 'packages' ? 'block' : 'hidden'}>
+                            <PackageRecommendations />
+                        </div>
+                    )}
+                    {visitedTabs.includes('accommodation') && (
+                        <div className={activeTab === 'accommodation' ? 'block' : 'hidden'}>
+                            <AccommodationList />
+                        </div>
+                    )}
+                    {visitedTabs.includes('food') && (
+                        <div className={activeTab === 'food' ? 'block' : 'hidden'}>
+                            <FoodList />
+                        </div>
+                    )}
+                    {visitedTabs.includes('transportation') && (
+                        <div className={activeTab === 'transportation' ? 'block' : 'hidden'}>
+                            <TransportationList />
+                        </div>
+                    )}
                 </div>
                 </div>
             </div>

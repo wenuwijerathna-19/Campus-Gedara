@@ -59,6 +59,7 @@ const AccommodationSearch = ({ onSearch, onFilterChange }) => {
                             >
                                 <option value="all">All Types</option>
                                 <option value="Apartment">Apartment</option>
+                                <option value="House">House</option>
                                 <option value="Dorm">Dorm</option>
                                 <option value="Shared">Shared</option>
                             </select>

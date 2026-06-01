@@ -1,5 +1,5 @@
 import { useState, useEffect, useContext, useRef } from 'react'
-import { Menu, X, GraduationCap, User, LogOut, Settings } from 'lucide-react'
+import { Menu, X, GraduationCap, User, LogOut, Settings, Bell, Sparkles, Clock, QrCode } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { AuthContext } from '../../context/AuthContext'
 const Navbar = () => {
@@ -9,11 +9,18 @@ const Navbar = () => {
     const location = useLocation()
     const { userInfo, logout } = useContext(AuthContext)
     const menuRef = useRef(null)
+    const notifRef = useRef(null)
+    const [notifications, setNotifications] = useState([])
+    const [showNotifs, setShowNotifs] = useState(false)
+    const [unreadCount, setUnreadCount] = useState(0)
 
     useEffect(() => {
         const handleClickOutside = (event) => {
             if (menuRef.current && !menuRef.current.contains(event.target)) {
                 setShowProfileMenu(false)
+            }
+            if (notifRef.current && !notifRef.current.contains(event.target)) {
+                setShowNotifs(false)
             }
         }
         document.addEventListener('mousedown', handleClickOutside)
@@ -26,13 +33,41 @@ const Navbar = () => {
         return () => window.removeEventListener('scroll', handleScroll)
     }, [])
 
+    useEffect(() => {
+        if (!userInfo?.token) return;
+        const fetchNotifs = async () => {
+            try {
+                const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
+                const { data } = await axios.get('http://localhost:5001/api/notifications', config);
+                setNotifications(data);
+                setUnreadCount(data.filter(n => !n.isRead).length);
+            } catch (err) {
+                console.error("Error fetching notifications:", err);
+            }
+        };
+        fetchNotifs();
+        const interval = setInterval(fetchNotifs, 60000); // Check every minute
+        return () => clearInterval(interval);
+    }, [userInfo]);
+
+    const markAsRead = async (id) => {
+        try {
+            const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
+            await axios.put(`http://localhost:5001/api/notifications/${id}/read`, {}, config);
+            setNotifications(notifications.map(n => n._id === id ? { ...n, isRead: true } : n));
+            setUnreadCount(prev => Math.max(0, prev - 1));
+        } catch (err) {
+            console.error("Error marking read:", err);
+        }
+    };
+
     const navLinks = [
         { to: '/', label: 'Home' },
         { to: '/study', label: 'Study' },
         { to: '/events', label: 'Events' },
         { to: '/resources', label: 'Resources' },
-        { to: '/about', label: 'About' },
         { to: '/living', label: 'Living' },
+        { to: '/about', label: 'About' },
     ]
 
     const isActive = (path) => location.pathname === path
@@ -82,6 +117,63 @@ const Navbar = () => {
 
                     {/* CTA Button / Profile Dropdown */}
                     <div className="hidden md:flex items-center space-x-3">
+                        {userInfo && (
+                            <div className="relative mr-2" ref={notifRef}>
+                                <button
+                                    onClick={() => setShowNotifs(!showNotifs)}
+                                    className="p-2.5 rounded-xl bg-gray-50 dark:bg-dark-accent/5 hover:bg-indigo-50 dark:hover:bg-dark-accent/10 transition-all relative group"
+                                >
+                                    <Bell size={20} className={unreadCount > 0 ? "text-indigo-600 dark:text-dark-accent animate-swing" : "text-gray-500 dark:text-dark-text-muted"} />
+                                    {unreadCount > 0 && (
+                                        <span className="absolute top-2 right-2 w-4 h-4 bg-rose-500 text-white text-[10px] font-black rounded-full flex items-center justify-center border-2 border-white dark:border-dark-bg">
+                                            {unreadCount}
+                                        </span>
+                                    )}
+                                </button>
+
+                                {showNotifs && (
+                                    <div className="absolute right-0 mt-3 w-80 bg-white dark:bg-dark-card rounded-[1.5rem] shadow-2xl border border-indigo-100 dark:border-slate-800 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-300">
+                                        <div className="p-4 border-b border-indigo-50 dark:border-slate-800 bg-indigo-50/30 dark:bg-dark-accent/5 flex items-center justify-between">
+                                            <h3 className="text-sm font-black text-indigo-900 dark:text-dark-text-main uppercase tracking-widest">Notifications</h3>
+                                            {unreadCount > 0 && <span className="text-[10px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-full">{unreadCount} New</span>}
+                                        </div>
+                                        <div className="max-h-[350px] overflow-y-auto">
+                                            {notifications.length > 0 ? (
+                                                notifications.map(n => (
+                                                    <div 
+                                                        key={n._id} 
+                                                        onClick={() => markAsRead(n._id)}
+                                                        className={`p-4 border-b border-gray-50 dark:border-slate-800/50 hover:bg-slate-50 dark:hover:bg-dark-accent/5 transition-colors cursor-pointer relative ${!n.isRead ? 'bg-indigo-50/20 dark:bg-dark-accent/5' : ''}`}
+                                                    >
+                                                        {!n.isRead && <div className="absolute top-5 left-2 w-1.5 h-1.5 bg-indigo-600 rounded-full" />}
+                                                        <div className="flex gap-3">
+                                                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${n.type === 'Booking Reminder' ? 'bg-amber-100 text-amber-600' : 'bg-indigo-100 text-indigo-600'}`}>
+                                                                {n.type === 'Booking Reminder' ? <Clock size={16} /> : <Sparkles size={16} />}
+                                                            </div>
+                                                            <div className="flex-1 min-w-0">
+                                                                <p className="text-xs font-black text-gray-900 dark:text-dark-text-main mb-0.5">{n.title}</p>
+                                                                <p className="text-[11px] text-gray-500 dark:text-dark-text-muted leading-relaxed line-clamp-2">{n.message}</p>
+                                                                <p className="text-[9px] text-gray-400 mt-1 font-bold">{new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ))
+                                            ) : (
+                                                <div className="p-8 text-center">
+                                                    <div className="w-12 h-12 bg-gray-100 dark:bg-dark-accent/5 rounded-full flex items-center justify-center mx-auto mb-3">
+                                                        <Bell className="text-gray-300" size={24} />
+                                                    </div>
+                                                    <p className="text-xs text-gray-400 font-bold">No notifications yet</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                        <Link to="/profile" onClick={() => setShowNotifs(false)} className="block p-3 text-center text-[10px] font-black text-indigo-600 dark:text-dark-accent hover:bg-indigo-50 dark:hover:bg-dark-accent/10 transition-colors border-t border-indigo-50 dark:border-slate-800 uppercase tracking-widest">
+                                            View Booking History
+                                        </Link>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                         {userInfo ? (
                             <div className="relative" ref={menuRef}>
                                 <button

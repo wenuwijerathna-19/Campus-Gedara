@@ -5,13 +5,14 @@ import { AuthContext } from '../../context/AuthContext'
 import FoodSearch from './FoodSearch'
 import RestaurantCard from './RestaurantCard'
 import MenuModal from './MenuModal'
-import { restaurants as mockRestaurants } from '../../data/mockData'
 
 const FoodList = () => {
     const { userInfo } = useContext(AuthContext)
     const [restaurants, setRestaurants] = useState([])
     const [filteredRestaurants, setFilteredRestaurants] = useState([])
     const [selectedRestaurant, setSelectedRestaurant] = useState(null)
+    const [searchTerm, setSearchTerm] = useState('')
+    const [filters, setFilters] = useState({ cuisine: 'all', dietary: 'all', dining: 'all', location: 'all', price: 'all' })
 
     useEffect(() => {
         const fetchRestaurants = async () => {
@@ -41,68 +42,51 @@ const FoodList = () => {
                 setFilteredRestaurants(mappedData);
             } catch (error) {
                 console.error('Failed to fetch food services:', error);
-                const mappedMock = mockRestaurants.map(r => ({
-                    id: r.id,
-                    name: r.name,
-                    type: r.type,
-                    description: r.description,
-                    cuisine: r.cuisine,
-                    dietary: r.dietary || [],
-                    diningOptions: ['Dine-in', 'Takeaway'],
-                    operatingHours: r.hours || 'Open',
-                    rating: r.rating,
-                    reviews: r.reviews,
-                    distance: r.distance,
-                    image: r.image,
-                    menuItems: r.menu || []
-                }));
-                setRestaurants(mappedMock);
-                setFilteredRestaurants(mappedMock);
+                setRestaurants([]);
+                setFilteredRestaurants([]);
             }
         };
         fetchRestaurants();
     }, []);
 
-    const handleSearch = (searchTerm) => {
-        const filtered = restaurants.filter((restaurant) =>
-            restaurant.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            restaurant.cuisine.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            restaurant.type.toLowerCase().includes(searchTerm.toLowerCase())
-        )
-        setFilteredRestaurants(filtered)
-    }
+    useEffect(() => {
+        let result = restaurants;
 
-    const handleFilterChange = (filters) => {
-        let filtered = [...restaurants]
-
-        if (filters.cuisine !== 'all') {
-            filtered = filtered.filter((restaurant) => restaurant.cuisine === filters.cuisine)
+        if (searchTerm) {
+            const lower = searchTerm.toLowerCase();
+            result = result.filter(restaurant => 
+                (restaurant.name && restaurant.name.toLowerCase().includes(lower)) ||
+                (restaurant.cuisine && restaurant.cuisine.toLowerCase().includes(lower)) ||
+                (restaurant.type && restaurant.type.toLowerCase().includes(lower))
+            );
         }
 
-        if (filters.dietary !== 'all') {
-            filtered = filtered.filter((restaurant) =>
-                restaurant.dietary.includes(filters.dietary)
-            )
+        if (filters.cuisine && filters.cuisine !== 'all') {
+            result = result.filter(restaurant => restaurant.cuisine === filters.cuisine);
+        }
+
+        if (filters.dietary && filters.dietary !== 'all') {
+            result = result.filter(restaurant => 
+                restaurant.dietary && restaurant.dietary.includes(filters.dietary)
+            );
         }
 
         if (filters.dining && filters.dining !== 'all') {
-            filtered = filtered.filter((restaurant) =>
-                restaurant.diningOptions.includes(filters.dining)
-            )
+            result = result.filter(restaurant => 
+                restaurant.diningOptions && restaurant.diningOptions.includes(filters.dining)
+            );
         }
 
         if (filters.location && filters.location !== 'all') {
-            filtered = filtered.filter((restaurant) =>
-                restaurant.type === filters.location
-            )
+            result = result.filter(restaurant => restaurant.type === filters.location);
         }
 
-        if (filters.price !== 'all') {
-            filtered = filtered.filter((restaurant) => restaurant.price === filters.price)
+        if (filters.price && filters.price !== 'all') {
+            result = result.filter(restaurant => restaurant.price === filters.price);
         }
 
-        setFilteredRestaurants(filtered)
-    }
+        setFilteredRestaurants(result);
+    }, [restaurants, searchTerm, filters]);
 
     const bookmarkedRestaurants = filteredRestaurants.filter(r => 
         userInfo?.foodBookmarks?.includes(r.id)
@@ -114,14 +98,21 @@ const FoodList = () => {
     return (
         <div className="space-y-6">
             <FoodSearch
-                onSearch={handleSearch}
-                onFilterChange={handleFilterChange}
+                onSearch={setSearchTerm}
+                onFilterChange={setFilters}
             />
 
             {filteredRestaurants.length === 0 ? (
                 <div className="bg-white dark:bg-dark-card border border-slate-100 dark:border-slate-800 rounded-[2rem] p-12 text-center shadow-sm">
-                    <p className="text-xl font-black text-gray-900 dark:text-dark-text-main">No restaurants found matching your criteria.</p>
-                    <p className="text-gray-500 dark:text-dark-text-muted mt-2">Try adjusting your filters or search terms.</p>
+                    <div className="w-16 h-16 bg-rose-50 dark:bg-rose-900/20 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                        <UtensilsCrossed className="w-8 h-8 text-rose-400" />
+                    </div>
+                    <p className="text-xl font-black text-gray-900 dark:text-dark-text-main">
+                        {restaurants.length === 0 ? 'No dining venues available yet.' : 'No restaurants found matching your criteria.'}
+                    </p>
+                    <p className="text-gray-500 dark:text-dark-text-muted mt-2">
+                        {restaurants.length === 0 ? 'The admin will add food services soon.' : 'Try adjusting your filters or search terms.'}
+                    </p>
                 </div>
             ) : (
                 <div className="space-y-12">

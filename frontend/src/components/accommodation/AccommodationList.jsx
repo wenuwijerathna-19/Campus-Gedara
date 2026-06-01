@@ -5,13 +5,14 @@ import { AuthContext } from '../../context/AuthContext'
 import AccommodationSearch from './AccommodationSearch'
 import AccommodationCard from './AccommodationCard'
 import AccommodationModal from './AccommodationModal'
-import { accommodations as mockAccommodations } from '../../data/mockData'
 
 const AccommodationList = () => {
     const { userInfo } = useContext(AuthContext)
     const [accommodations, setAccommodations] = useState([])
     const [filteredAccommodations, setFilteredAccommodations] = useState([])
     const [selectedAccommodation, setSelectedAccommodation] = useState(null)
+    const [searchTerm, setSearchTerm] = useState('')
+    const [filters, setFilters] = useState({ type: 'all', priceRange: 'all', bedrooms: 'all' })
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
 
@@ -19,58 +20,56 @@ const AccommodationList = () => {
         const fetchAccommodations = async () => {
             try {
                 const { data } = await axios.get('/api/accommodations')
-                if (Array.isArray(data)) {
-                    setAccommodations(data)
-                    setFilteredAccommodations(data)
-                } else {
-                    setAccommodations(mockAccommodations)
-                    setFilteredAccommodations(mockAccommodations)
-                }
-                setLoading(false)
+                const list = Array.isArray(data) ? data : []
+                setAccommodations(list)
+                setFilteredAccommodations(list)
             } catch (err) {
                 console.error('Error fetching accommodations:', err)
-                setAccommodations(mockAccommodations)
-                setFilteredAccommodations(mockAccommodations)
+                setError('Failed to load accommodations. Please try again later.')
+            } finally {
                 setLoading(false)
             }
         }
         fetchAccommodations()
     }, [])
 
-    const handleSearch = (searchTerm) => {
-        const filtered = accommodations.filter((acc) =>
-            acc.buildingName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            acc.type.toLowerCase().includes(searchTerm.toLowerCase())
-        )
-        setFilteredAccommodations(filtered)
-    }
+    useEffect(() => {
+        let result = accommodations;
 
-    const handleFilterChange = (filters) => {
-        let filtered = [...accommodations]
+        if (searchTerm) {
+            const lower = searchTerm.toLowerCase();
+            result = result.filter(acc => 
+                (acc.buildingName && acc.buildingName.toLowerCase().includes(lower)) ||
+                (acc.type && acc.type.toLowerCase().includes(lower)) ||
+                (acc.location && acc.location.toLowerCase().includes(lower))
+            );
+        }
 
         if (filters.type !== 'all') {
-            filtered = filtered.filter((acc) => acc.type === filters.type)
+            result = result.filter(acc => acc.type === filters.type);
         }
 
         if (filters.priceRange !== 'all') {
-            filtered = filtered.filter((acc) => {
-                if (filters.priceRange === 'budget') return acc.price < 600
-                if (filters.priceRange === 'moderate') return acc.price >= 600 && acc.price <= 1000
-                if (filters.priceRange === 'premium') return acc.price > 1000
-                return true
-            })
+            result = result.filter(acc => {
+                const price = Number(acc.price);
+                if (filters.priceRange === 'budget') return price < 30000;
+                if (filters.priceRange === 'moderate') return price >= 30000 && price <= 75000;
+                if (filters.priceRange === 'premium') return price > 75000;
+                return true;
+            });
         }
 
         if (filters.bedrooms !== 'all') {
-            const bedroomCount = parseInt(filters.bedrooms)
-            filtered = filtered.filter((acc) => {
-                if (bedroomCount === 3) return acc.bedrooms >= 3
-                return acc.bedrooms === bedroomCount
-            })
+            const bedroomCount = parseInt(filters.bedrooms, 10);
+            result = result.filter(acc => {
+                if (isNaN(acc.bedrooms)) return true;
+                if (bedroomCount === 3) return Number(acc.bedrooms) >= 3;
+                return Number(acc.bedrooms) === bedroomCount;
+            });
         }
 
-        setFilteredAccommodations(filtered)
-    }
+        setFilteredAccommodations(result);
+    }, [accommodations, searchTerm, filters]);
 
     const bookmarkedAccommodations = filteredAccommodations.filter(acc => 
         userInfo?.accommodationBookmarks?.includes(acc._id)
@@ -85,14 +84,21 @@ const AccommodationList = () => {
     return (
         <div className="space-y-6">
             <AccommodationSearch
-                onSearch={handleSearch}
-                onFilterChange={handleFilterChange}
+                onSearch={setSearchTerm}
+                onFilterChange={setFilters}
             />
 
             {filteredAccommodations.length === 0 ? (
                 <div className="bg-white dark:bg-dark-card border border-slate-100 dark:border-slate-800 rounded-3xl p-12 text-center shadow-sm">
-                    <p className="text-xl font-bold text-gray-900 dark:text-dark-text-main">No accommodations found matching your criteria.</p>
-                    <p className="text-gray-500 dark:text-dark-text-muted mt-2">Try adjusting your filters or search terms.</p>
+                    <div className="w-16 h-16 bg-indigo-50 dark:bg-dark-accent/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                        <Building2 className="w-8 h-8 text-indigo-400" />
+                    </div>
+                    <p className="text-xl font-bold text-gray-900 dark:text-dark-text-main">
+                        {accommodations.length === 0 ? 'No accommodations available yet.' : 'No accommodations found matching your criteria.'}
+                    </p>
+                    <p className="text-gray-500 dark:text-dark-text-muted mt-2">
+                        {accommodations.length === 0 ? 'The admin will add available properties soon.' : 'Try adjusting your filters or search terms.'}
+                    </p>
                 </div>
             ) : (
                 <div className="space-y-12">
@@ -112,9 +118,13 @@ const AccommodationList = () => {
                                         accommodation={{
                                             ...acc,
                                             title: acc.buildingName,
-                                            location: `${acc.distance} miles from campus`,
-                                            image: acc.image || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&q=80',
-                                            status: acc.status || 'Available'
+                                            location: acc.distance ? `${acc.distance} miles from campus` : 'On Campus',
+                                            image: (acc.images && acc.images.length > 0) ? acc.images[0] : 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=1600&q=100',
+                                            status: acc.status || 'Available',
+                                            amenities: typeof acc.amenities === 'string' ? acc.amenities.split(',').map(a => a.trim()).filter(Boolean) : (acc.amenities || []),
+                                            rating: acc.rating || 0,
+                                            reviews: acc.reviews || 0,
+                                            size: acc.size ? `${acc.size} sq ft` : '—',
                                         }}
                                         onClick={setSelectedAccommodation}
                                     />
@@ -145,9 +155,13 @@ const AccommodationList = () => {
                                     accommodation={{
                                         ...acc,
                                         title: acc.buildingName,
-                                        location: `${acc.distance} miles from campus`,
-                                        image: acc.image || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&q=80',
-                                        status: acc.status || 'Available'
+                                        location: acc.distance ? `${acc.distance} miles from campus` : 'On Campus',
+                                        image: (acc.images && acc.images.length > 0) ? acc.images[0] : 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&q=80',
+                                        status: acc.status || 'Available',
+                                        amenities: typeof acc.amenities === 'string' ? acc.amenities.split(',').map(a => a.trim()).filter(Boolean) : (acc.amenities || []),
+                                        rating: acc.rating || 0,
+                                        reviews: acc.reviews || 0,
+                                        size: acc.size ? `${acc.size} sq ft` : '—',
                                     }}
                                     onClick={setSelectedAccommodation}
                                 />

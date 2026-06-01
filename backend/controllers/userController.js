@@ -72,6 +72,8 @@ const getUserProfile = async (req, res) => {
             name: user.name,
             email: user.email,
             isAdmin: user.isAdmin,
+            mobile: user.mobile || '',
+            address: user.address || '',
             accommodationBookmarks: user.accommodationBookmarks,
             foodBookmarks: user.foodBookmarks,
             noteBookmarks: user.noteBookmarks,
@@ -90,6 +92,9 @@ const updateUserProfile = async (req, res) => {
     if (user) {
         user.name = req.body.name || user.name;
         user.email = req.body.email || user.email;
+        // Allow clearing mobile/address by passing empty string
+        if (req.body.mobile !== undefined) user.mobile = req.body.mobile;
+        if (req.body.address !== undefined) user.address = req.body.address;
         if (req.body.password) {
             user.password = req.body.password;
         }
@@ -101,6 +106,8 @@ const updateUserProfile = async (req, res) => {
             name: updatedUser.name,
             email: updatedUser.email,
             isAdmin: updatedUser.isAdmin,
+            mobile: updatedUser.mobile || '',
+            address: updatedUser.address || '',
             accommodationBookmarks: updatedUser.accommodationBookmarks,
             foodBookmarks: updatedUser.foodBookmarks,
             noteBookmarks: updatedUser.noteBookmarks,
@@ -120,12 +127,20 @@ const toggleBookmark = async (req, res) => {
 
     if (user) {
         let bookmarksArray;
-        if (type === 'accommodation') bookmarksArray = user.accommodationBookmarks;
-        else if (type === 'food') bookmarksArray = user.foodBookmarks;
-        else if (type === 'note') bookmarksArray = user.noteBookmarks;
-        else return res.status(400).json({ message: 'Invalid bookmark type' });
+        if (type === 'accommodation') {
+            if (!user.accommodationBookmarks) user.accommodationBookmarks = [];
+            bookmarksArray = user.accommodationBookmarks;
+        } else if (type === 'food') {
+            if (!user.foodBookmarks) user.foodBookmarks = [];
+            bookmarksArray = user.foodBookmarks;
+        } else if (type === 'note') {
+            if (!user.noteBookmarks) user.noteBookmarks = [];
+            bookmarksArray = user.noteBookmarks;
+        } else {
+            return res.status(400).json({ message: 'Invalid bookmark type' });
+        }
 
-        const index = bookmarksArray.findIndex(bookmarkId => bookmarkId === id);
+        const index = bookmarksArray.findIndex(bookmarkId => bookmarkId && bookmarkId.toString() === id.toString());
         
         if (index > -1) {
             // Remove bookmark
@@ -135,6 +150,9 @@ const toggleBookmark = async (req, res) => {
             bookmarksArray.push(id);
         }
 
+        user.markModified('accommodationBookmarks');
+        user.markModified('foodBookmarks');
+        user.markModified('noteBookmarks');
         await user.save();
         res.json({
             accommodationBookmarks: user.accommodationBookmarks,
@@ -146,10 +164,34 @@ const toggleBookmark = async (req, res) => {
     }
 };
 
+// @desc    Get all users
+// @route   GET /api/users
+// @access  Private/Admin
+const getUsers = async (req, res) => {
+    const users = await User.find({});
+    res.json(users);
+};
+
+// @desc    Delete user
+// @route   DELETE /api/users/:id
+// @access  Private/Admin
+const deleteUser = async (req, res) => {
+    const user = await User.findById(req.params.id);
+
+    if (user) {
+        await User.deleteOne({ _id: user._id });
+        res.json({ message: 'User removed' });
+    } else {
+        res.status(404).json({ message: 'User not found' });
+    }
+};
+
 export {
     authUser,
     registerUser,
     getUserProfile,
     updateUserProfile,
-    toggleBookmark
+    toggleBookmark,
+    getUsers,
+    deleteUser
 };

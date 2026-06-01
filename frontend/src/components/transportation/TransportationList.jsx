@@ -3,23 +3,26 @@ import axios from 'axios'
 import RouteSearch from './RouteSearch'
 import RouteCard from './RouteCard'
 import ScheduleView from './ScheduleView'
-import CampusMap from './CampusMap'
-import { transportRoutes as mockRoutes } from '../../data/mockData'
+import { Bus } from 'lucide-react'
 
 const TransportationList = () => {
     const [transportRoutes, setTransportRoutes] = useState([])
     const [filteredRoutes, setFilteredRoutes] = useState([])
+    const [loading, setLoading] = useState(true)
 
     useEffect(() => {
         const fetchRoutes = async () => {
             try {
                 const { data } = await axios.get('/api/transportation');
-                setTransportRoutes(Array.isArray(data) ? data : mockRoutes);
-                setFilteredRoutes(Array.isArray(data) ? data : mockRoutes);
+                const list = Array.isArray(data) ? data : [];
+                setTransportRoutes(list);
+                setFilteredRoutes(list);
             } catch (error) {
                 console.error("Error fetching transportation routes:", error);
-                setTransportRoutes(mockRoutes);
-                setFilteredRoutes(mockRoutes);
+                setTransportRoutes([]);
+                setFilteredRoutes([]);
+            } finally {
+                setLoading(false);
             }
         };
         fetchRoutes();
@@ -40,7 +43,6 @@ const TransportationList = () => {
                 {/* Left column - Search & Map */}
                 <div className="space-y-6">
                     <RouteSearch onSearch={handleSearch} />
-                    <CampusMap />
                 </div>
 
                 {/* Middle column - Routes List */}
@@ -58,14 +60,21 @@ const TransportationList = () => {
 
                         {filteredRoutes.length === 0 ? (
                             <div className="bg-white dark:bg-dark-card border border-slate-100 dark:border-slate-800 rounded-[2rem] p-12 text-center shadow-sm">
-                                <p className="text-xl font-black text-gray-900 dark:text-dark-text-main">No routes found matching your search.</p>
-                                <p className="text-gray-500 dark:text-dark-text-muted mt-2">Try a different search term or zone.</p>
+                                <div className="w-16 h-16 bg-indigo-50 dark:bg-indigo-900/20 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                                    <Bus className="w-8 h-8 text-indigo-400" />
+                                </div>
+                                <p className="text-xl font-black text-gray-900 dark:text-dark-text-main">
+                                    {transportRoutes.length === 0 ? 'No transport routes available yet.' : 'No routes found matching your search.'}
+                                </p>
+                                <p className="text-gray-500 dark:text-dark-text-muted mt-2">
+                                    {transportRoutes.length === 0 ? 'The admin will add campus routes soon.' : 'Try a different search term or zone.'}
+                                </p>
                             </div>
                         ) : (
                             <div className="space-y-4">
                                 {filteredRoutes.map((route) => (
                                     <RouteCard
-                                        key={route.id}
+                                        key={route._id || route.id}
                                         route={route}
                                     />
                                 ))}

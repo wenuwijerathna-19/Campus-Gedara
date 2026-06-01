@@ -304,23 +304,11 @@ export const groupMaterials = {
     'mg13': commonResources, 'mg14': commonResources, 'mg15': commonResources, 'mg16': commonResources
 }
 
-export const academicSchedules = [
-    { id: 1, title: 'CS101 Lecture', type: 'Lecture', time: '10:00 AM - 12:00 PM', date: '20', month: 'MAR' },
-    { id: 2, title: 'MA101 Tutorial', type: 'Tutorial', time: '02:00 PM - 04:00 PM', date: '22', month: 'MAR' },
-    { id: 3, title: 'CS102 Lab Session', type: 'Lab', time: '08:00 AM - 10:00 AM', date: '23', month: 'MAR' },
-    { id: 4, title: 'General Quiz 1', type: 'Quiz', time: '01:00 PM - 02:00 PM', date: '24', month: 'MAR' }
-]
-
 export const upcomingDeadlines = [
     { id: 1, title: 'OOP Assignment 1', subject: 'CS102', dueDate: '2024-03-25', priority: 'High' },
     { id: 2, title: 'DSA Quiz 2', subject: 'CS201', dueDate: '2024-03-28', priority: 'Medium' }
 ]
 
-export const mockUsers = [
-    { _id: '1', name: 'Admin User', email: 'admin@admin.com', mobile: '0712345678', address: 'University Road, Colombo', createdAt: '2024-01-01T10:00:00Z' },
-    { _id: '2', name: 'Student One', email: 'student1@example.com', mobile: '0771234567', address: 'Hostel A, Room 101', createdAt: '2024-02-15T14:30:00Z' },
-    { _id: '3', name: 'Student Two', email: 'student2@example.com', mobile: '0755554444', address: 'Kandy Road, Malabe', createdAt: '2024-03-10T09:15:00Z' }
-];
 
 export const mockProfileActivities = {
     groups: [

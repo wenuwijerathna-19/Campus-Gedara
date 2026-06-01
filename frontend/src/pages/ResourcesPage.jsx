@@ -1,18 +1,20 @@
 import React, { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import io from 'socket.io-client';
-import { Library, ArrowLeft, Monitor, Users, MapPin, Clock, Search, Filter, BookOpen, Activity, Lock, CheckCircle, AlertTriangle, X, LogIn, UserPlus } from 'lucide-react';
+import { Library, ArrowLeft, Monitor, Users, MapPin, Clock, Search, Filter, BookOpen, Activity, Lock, CheckCircle, AlertTriangle, X, LogIn, UserPlus, QrCode, Download } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 
 const ResourcesPage = () => {
     const { userInfo } = useContext(AuthContext);
     const navigate = useNavigate();
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [filter, setFilter] = useState('All');
     const [bookingModal, setBookingModal] = useState(null);
     const [showAuthModal, setShowAuthModal] = useState(false);
-    const [statusModal, setStatusModal] = useState({ show: false, type: 'success', title: '', message: '' });
+    const [statusModal, setStatusModal] = useState({ show: false, type: 'success', title: '', message: '', bookingId: null });
 
     const categories = ['All', 'Libraries', 'Study Areas', 'Computer Labs', 'Laboratory', 'Lecture Halls', 'Common Areas'];
 
@@ -163,6 +165,8 @@ const ResourcesPage = () => {
             return;
         }
 
+        if (isSubmitting) return;
+        setIsSubmitting(true);
         try {
             if (!userInfo || !userInfo.token) {
                 setStatusModal({ show: true, type: 'error', title: 'Session Expired', message: 'Your session has expired. Please log in again.' });
@@ -175,7 +179,7 @@ const ResourcesPage = () => {
                 },
             };
 
-            await axios.post('/api/resource-bookings', {
+            const { data } = await axios.post('/api/resource-bookings', {
                 resourceId: bookingModal.id,
                 userName: userInfo.name,
                 userEmail: userInfo.email,
@@ -187,7 +191,13 @@ const ResourcesPage = () => {
                 purpose
             }, config);
 
-            setStatusModal({ show: true, type: 'success', title: 'Booking Confirmed!', message: `Your reservation for ${bookingModal.name} on ${bookingDate} is confirmed. Details: ${seats} seats from ${startTime} to ${endTime}.` });
+            setStatusModal({ 
+                show: true, 
+                type: 'success', 
+                title: 'Booking Confirmed!', 
+                message: `Your reservation for ${bookingModal.name} on ${bookingDate} is confirmed. Details: ${seats} seats from ${startTime} to ${endTime}.`,
+                bookingId: data._id
+            });
             closeBooking();
             
             // Refresh facilities to show updated seats in real-time
@@ -195,7 +205,35 @@ const ResourcesPage = () => {
         } catch (error) {
             console.error("Booking error:", error);
             setStatusModal({ show: true, type: 'error', title: 'Booking Failed', message: error.response?.data?.message || "Failed to confirm booking." });
+        } finally {
+            setIsSubmitting(false);
         }
+    };
+
+    const handleDownloadQR = () => {
+        const svg = document.querySelector('#status-qr svg');
+        if (!svg) return;
+
+        const svgData = new XMLSerializer().serializeToString(svg);
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const img = new Image();
+        
+        img.onload = () => {
+            canvas.width = img.width;
+            canvas.height = img.height;
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0);
+            const pngFile = canvas.toDataURL('image/png');
+            
+            const downloadLink = document.createElement('a');
+            downloadLink.download = `booking-qr-${statusModal.bookingId.slice(-6)}.png`;
+            downloadLink.href = pngFile;
+            downloadLink.click();
+        };
+        
+        img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
     };
 
     return (
@@ -209,12 +247,6 @@ const ResourcesPage = () => {
             {/* Header Section - converted to glassmorphism to show the page gradient */}
             <div className="bg-white/20 backdrop-blur-md dark:bg-dark-card/40 border-b border-indigo-100/50 dark:border-slate-800/50 py-12 px-4 shadow-sm transition-colors duration-500">
                 <div className="max-w-7xl mx-auto">
-                    <Link
-                        to="/"
-                        className="inline-flex items-center gap-2 text-indigo-600 dark:text-dark-accent font-semibold hover:text-indigo-800 dark:hover:text-dark-accent/80 transition-colors mb-6 bg-white/60 dark:bg-dark-card/60 px-4 py-2 rounded-full shadow-sm backdrop-blur-sm hover:bg-white dark:hover:bg-dark-card"
-                    >
-                        <ArrowLeft className="w-4 h-4" /> Back to Home
-                    </Link>
 
                     <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
                         <div>
@@ -330,46 +362,6 @@ const ResourcesPage = () => {
                                     />
                                 </div>
 
-                                {/* Smart Availability Prediction */}
-                                <div className="mb-6">
-                                    <div className="flex justify-between items-center mb-2">
-                                        <span className="text-xs font-bold text-gray-700 dark:text-dark-text-main uppercase tracking-wider flex items-center gap-1">
-                                            <Activity className="w-3 h-3 text-indigo-500 dark:text-dark-accent" /> Smart Prediction Table
-                                        </span>
-                                    </div>
-                                    <div className="flex w-full rounded-lg overflow-hidden h-7 shadow-inner dark:bg-dark-bg">
-                                        {facility.predictions?.map((pred, idx) => (
-                                            <div
-                                                key={idx}
-                                                className={`flex-1 flex items-center justify-center text-[10px] font-bold text-white/95 border-r border-white/20 dark:border-slate-800 last:border-0 hover:opacity-90 transition-opacity cursor-help ${pred.level === 'peak'
-                                                        ? 'bg-rose-500 dark:bg-rose-600'
-                                                        : pred.level === 'middle'
-                                                            ? 'bg-emerald-500 dark:bg-emerald-600'
-                                                            : 'bg-amber-400 dark:bg-amber-500'
-                                                    }`}
-                                                title={`${pred.time} - ${pred.level} level`}
-                                            >
-                                                {pred.time}
-                                            </div>
-                                        ))}
-                                    </div>
-                                    <div className="flex justify-between mt-2 px-1">
-                                        <div className="flex gap-4 text-[10px] font-medium text-gray-600 dark:text-dark-text-muted">
-                                            <span className="flex items-center gap-1.5">
-                                                <span className="w-2.5 h-2.5 rounded-sm bg-rose-500" />
-                                                Peak
-                                            </span>
-                                            <span className="flex items-center gap-1.5">
-                                                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
-                                                Middle
-                                            </span>
-                                            <span className="flex items-center gap-1.5">
-                                                <span className="w-2.5 h-2.5 rounded-sm bg-amber-400" />
-                                                Lowest
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
 
                                 <button
                                     onClick={() => handleBookNow(facility)}
@@ -512,9 +504,12 @@ const ResourcesPage = () => {
                                     </button>
                                     <button
                                         type="submit"
-                                        className="flex-1 px-4 py-3 rounded-xl bg-indigo-600 dark:bg-dark-accent text-white font-bold shadow-md shadow-indigo-600/20 dark:shadow-none hover:bg-indigo-700 dark:hover:bg-indigo-700 transition-all"
+                                        disabled={isSubmitting}
+                                        className={`flex-1 px-4 py-3 rounded-xl text-white font-bold transition-all ${
+                                            isSubmitting ? 'bg-indigo-400 cursor-not-allowed' : 'bg-indigo-600 dark:bg-dark-accent shadow-md shadow-indigo-600/20 dark:shadow-none hover:bg-indigo-700 dark:hover:bg-indigo-700'
+                                        }`}
                                     >
-                                        Confirm
+                                        {isSubmitting ? 'Processing...' : 'Confirm'}
                                     </button>
                                 </div>
                             </form>
@@ -573,15 +568,44 @@ const ResourcesPage = () => {
                         </div>
                         
                         <h2 className="text-2xl font-black text-gray-900 dark:text-dark-text-main mb-2">{statusModal.title}</h2>
-                        <p className="text-gray-500 dark:text-dark-text-muted font-medium mb-8 leading-relaxed">
+                        <p className="text-gray-500 dark:text-dark-text-muted font-medium mb-6 leading-relaxed">
                             {statusModal.message}
                         </p>
+
+                        {statusModal.type === 'success' && statusModal.bookingId && (
+                            <>
+                                <div className="flex justify-center mb-6">
+                                    <span className="px-5 py-2 bg-emerald-100 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 text-[10px] font-black rounded-full uppercase tracking-widest border border-emerald-200 dark:border-emerald-800">
+                                        Status: CONFIRMED
+                                    </span>
+                                </div>
+                                <div id="status-qr" className="w-full p-6 bg-slate-50 dark:bg-dark-bg rounded-[2rem] border border-slate-100 dark:border-slate-800 mb-8 flex flex-col items-center gap-4">
+                                    <QRCodeSVG 
+                                        value={statusModal.bookingId} 
+                                        size={160}
+                                        level="H"
+                                        includeMargin={true}
+                                        fgColor="#4f46e5"
+                                    />
+                                    <div className="text-[10px] font-black text-indigo-600 dark:text-dark-accent uppercase tracking-widest flex items-center gap-2">
+                                        <QrCode className="w-3 h-3" /> Booking Verification QR
+                                    </div>
+                                </div>
+
+                                <button
+                                    onClick={handleDownloadQR}
+                                    className="w-full py-3 mb-3 bg-indigo-50 dark:bg-dark-accent/10 text-indigo-600 dark:text-dark-accent rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-indigo-100 transition-all"
+                                >
+                                    <Download className="w-4 h-4" /> Download QR Ticket
+                                </button>
+                            </>
+                        )}
 
                         <button
                             onClick={() => setStatusModal({ ...statusModal, show: false })}
                             className={`w-full py-4 text-white rounded-2xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg ${
                                 statusModal.type === 'success' 
-                                ? 'bg-emerald-600 shadow-emerald-600/20 dark:shadow-none hover:bg-emerald-700' 
+                                ? 'bg-indigo-600 shadow-indigo-600/20 dark:shadow-none hover:bg-indigo-700' 
                                 : 'bg-rose-600 shadow-rose-600/20 dark:shadow-none hover:bg-rose-700'
                             }`}
                         >

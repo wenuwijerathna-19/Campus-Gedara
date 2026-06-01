@@ -22,20 +22,6 @@ export const AuthProvider = ({ children }) => {
             localStorage.setItem('userInfo', JSON.stringify(data));
             return { success: true };
         } catch (error) {
-            // Standalone/Development Fallback: Allow mock admin login if backend is unreachable
-            if (email === 'admin@admin.com' && password === 'admin123') {
-                const mockAdmin = {
-                    _id: 'mock_admin_123',
-                    name: 'Admin User (Offline)',
-                    email: 'admin@admin.com',
-                    isAdmin: true,
-                    token: 'mock_standalone_token'
-                };
-                setUserInfo(mockAdmin);
-                localStorage.setItem('userInfo', JSON.stringify(mockAdmin));
-                return { success: true };
-            }
-
             return {
                 success: false,
                 message:
@@ -104,6 +90,28 @@ export const AuthProvider = ({ children }) => {
             if (!userInfo || !userInfo.token) {
                 return { success: false, message: 'Session expired, please log in again.' };
             }
+
+            // --- OPTIMISTIC UI UPDATE ---
+            let targetArrayName = '';
+            if (type === 'accommodation') targetArrayName = 'accommodationBookmarks';
+            else if (type === 'food') targetArrayName = 'foodBookmarks';
+            else if (type === 'note') targetArrayName = 'noteBookmarks';
+
+            if (targetArrayName) {
+                const currentArr = userInfo[targetArrayName] || [];
+                const isBookmarked = currentArr.includes(id);
+                const optimisticArr = isBookmarked 
+                    ? currentArr.filter(bId => bId !== id) 
+                    : [...currentArr, id];
+                
+                const optimisticUserInfo = {
+                    ...userInfo,
+                    [targetArrayName]: optimisticArr
+                };
+                setUserInfo(optimisticUserInfo);
+            }
+            // -----------------------------
+
             const config = {
                 headers: {
                     Authorization: `Bearer ${userInfo.token}`,
@@ -111,7 +119,7 @@ export const AuthProvider = ({ children }) => {
             };
             const { data } = await axios.post(`/api/users/bookmarks/${type}/${id}`, {}, config);
             
-            // Update local state with new bookmark arrays
+            // Update local state with actual verified arrays from DB
             const newUserInfo = {
                 ...userInfo,
                 accommodationBookmarks: data.accommodationBookmarks,
@@ -122,6 +130,7 @@ export const AuthProvider = ({ children }) => {
             localStorage.setItem('userInfo', JSON.stringify(newUserInfo));
             return { success: true };
         } catch (error) {
+            // Revert on error could be implemented here, but typically a refresh fetches newest.
             return {
                 success: false,
                 message: error.response?.data?.message || 'Failed to toggle bookmark',

@@ -1,7 +1,10 @@
-import { X, MapPin, Star, BedDouble, Bath, Maximize, Wifi, CheckCircle, Phone, Mail } from 'lucide-react'
+import React, { useState } from 'react'
+import { X, MapPin, Star, BedDouble, Bath, Maximize, Wifi, CheckCircle, Phone, Mail, ChevronLeft, ChevronRight } from 'lucide-react'
 import { formatPrice } from '../../utils/helpers'
 
 const AccommodationModal = ({ accommodation, isOpen, onClose }) => {
+    const [currentImageIndex, setCurrentImageIndex] = useState(0)
+
     if (!isOpen || !accommodation) return null
 
     const {
@@ -19,12 +22,27 @@ const AccommodationModal = ({ accommodation, isOpen, onClose }) => {
         description,
     } = accommodation
 
+    const galleryImages = accommodation.images && accommodation.images.length > 0 
+        ? accommodation.images 
+        : [image];
+
+    const nextImage = () => {
+        setCurrentImageIndex((prev) => (prev + 1) % galleryImages.length);
+    };
+
+    const prevImage = () => {
+        setCurrentImageIndex((prev) => (prev - 1 + galleryImages.length) % galleryImages.length);
+    };
+
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-md animate-in fade-in duration-300">
             <div className="bg-gray-200 dark:bg-dark-card w-full max-w-4xl max-h-[95vh] flex flex-col rounded-[2.5rem] shadow-2xl relative animate-in zoom-in-95 duration-300 border border-gray-300 dark:border-slate-800 no-scrollbar">
                 {/* Close Button */}
                 <button
-                    onClick={onClose}
+                    onClick={() => {
+                        setCurrentImageIndex(0);
+                        onClose();
+                    }}
                     className="absolute top-5 right-5 z-[110] p-2 bg-white dark:bg-dark-bg rounded-full text-gray-400 hover:text-rose-600 transition-all shadow-xl border border-gray-100 dark:border-slate-800"
                 >
                     <X className="w-5 h-5" />
@@ -32,12 +50,37 @@ const AccommodationModal = ({ accommodation, isOpen, onClose }) => {
 
                 <div className="overflow-y-auto flex-1 w-full">
                     {/* Image Gallery */}
-                    <div className="relative h-80 bg-gradient-to-br from-primary-100 to-secondary-100">
+                    <div className="relative h-80 bg-gradient-to-br from-primary-100 to-secondary-100 group">
                         <img
-                            src={image}
-                            alt={title}
-                            className="w-full h-full object-cover"
+                            src={galleryImages[currentImageIndex]}
+                            alt={`${title} - image ${currentImageIndex + 1}`}
+                            className="w-full h-full object-cover transition-opacity duration-300"
                         />
+                        {galleryImages.length > 1 && (
+                            <>
+                                <button 
+                                    onClick={prevImage}
+                                    className="absolute left-4 top-1/2 -translate-y-1/2 p-2 bg-white/80 hover:bg-white text-gray-800 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-all hover:scale-110 active:scale-95"
+                                >
+                                    <ChevronLeft className="w-5 h-5" />
+                                </button>
+                                <button 
+                                    onClick={nextImage}
+                                    className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-white/80 hover:bg-white text-gray-800 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-all hover:scale-110 active:scale-95"
+                                >
+                                    <ChevronRight className="w-5 h-5" />
+                                </button>
+                                {/* Indicators */}
+                                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-3 py-1.5 bg-black/30 backdrop-blur-md rounded-full">
+                                    {galleryImages.map((_, idx) => (
+                                        <div 
+                                            key={idx} 
+                                            className={`w-1.5 h-1.5 rounded-full transition-all ${idx === currentImageIndex ? 'bg-white w-3' : 'bg-white/50'}`}
+                                        />
+                                    ))}
+                                </div>
+                            </>
+                        )}
                     </div>
 
                     {/* Content */}

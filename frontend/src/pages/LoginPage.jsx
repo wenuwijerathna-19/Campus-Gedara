@@ -15,7 +15,11 @@ const LoginPage = () => {
 
     useEffect(() => {
         if (userInfo) {
-            navigate(from);
+            if (userInfo.isAdmin) {
+                navigate('/admin');
+            } else {
+                navigate(from);
+            }
         }
     }, [navigate, userInfo, from]);
 
@@ -116,10 +120,7 @@ const LoginPage = () => {
                     <div className="mt-6 pt-5 border-t border-gray-100/50 dark:border-slate-800 text-center">
                         <span className="text-xs text-gray-400 dark:text-dark-text-muted/40 mr-2">Staff or Faculty?</span>
                         <button
-                            onClick={async () => {
-                                await login('admin@admin.com', 'admin123');
-                                navigate('/admin');
-                            }}
+                            onClick={() => navigate('/admin')}
                             className="text-xs font-black text-rose-500 hover:text-rose-600 dark:text-rose-400 dark:hover:text-rose-300 uppercase tracking-widest transition-colors cursor-pointer"
                         >
                             ADMIN PORTAL

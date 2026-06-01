@@ -30,7 +30,7 @@ const RouteSearch = ({ onSearch }) => {
                         <MapPin className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 dark:text-dark-text-muted group-focus-within:text-indigo-500 dark:group-focus-within:text-dark-accent z-10 transition-colors" />
                         <input
                             type="text"
-                            placeholder="Current Location"
+                            placeholder="Starting Location"
                             className="w-full pl-14 pr-6 py-4 bg-slate-50 dark:bg-dark-bg border border-slate-100 dark:border-slate-800 rounded-2xl focus:ring-2 focus:ring-indigo-500 dark:focus:ring-dark-accent outline-none font-bold text-slate-900 dark:text-dark-text-main transition-all placeholder:text-slate-400 dark:placeholder:text-dark-text-muted/50"
                         />
                     </div>

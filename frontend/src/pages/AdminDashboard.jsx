@@ -1,18 +1,14 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { Settings, LogOut, Database, Users, MapPin, Search, Edit2, Trash2, Plus, Monitor, BookOpen, Library, Layout, Activity, Home, Building, Coffee, Bus, CheckCircle, XCircle, GraduationCap, Calendar, Trophy, ChevronDown, ChevronUp, Upload, Loader2, Play, ExternalLink, Mail, Phone, Clock, FileText } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { Settings, LogOut, Database, Users, MapPin, Search, Edit2, Trash2, Plus, Monitor, BookOpen, Library, Layout, Activity, Home, Building, Coffee, Bus, CheckCircle, XCircle, GraduationCap, Calendar, Trophy, ChevronDown, ChevronUp, Upload, Loader2, Play, ExternalLink, Mail, Phone, Clock, FileText, QrCode } from 'lucide-react';
+import AdminQRScanner from '../components/AdminQRScanner';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import io from 'socket.io-client';
 import { AuthContext } from '../context/AuthContext';
-import { mockUsers, transportRoutes as mockTransportation, accommodations as mockAccommodations, restaurants as mockFood, studyData } from '../data/mockData';
 
-const mockStudyGroups = [
-    { id: 1, name: 'Advanced Mathematics', subject: 'Math', createdBy: 'Prof. Davis', membersCount: 24, status: 'Active' },
-    { id: 2, name: 'Data Structures 101', subject: 'Computer Science', createdBy: 'Dr. Smith', membersCount: 15, status: 'Active' },
-    { id: 3, name: 'Physics Mechanics Lab Walkthrough', subject: 'Physics', createdBy: 'TA John', membersCount: 8, status: 'Closed' },
-];
 
 const mockEvents = [
     { id: 1, name: 'Annual Tech Symposium', date: '2026-04-15', location: 'Main Auditorium', attendees: 350, status: 'Upcoming' },
@@ -31,12 +27,11 @@ const mockLiving = [
 const AdminDashboard = () => {
     const { userInfo } = useContext(AuthContext);
     const navigate = useNavigate();
+    const location = useLocation();
 
-    useEffect(() => {
-        if (!userInfo) {
-            navigate('/login', { state: { from: '/admin' } });
-        }
-    }, [userInfo, navigate]);
+    // Redirection removed as per user request to allow access without login
+
+
 
     // --- All States ---
     const [resources, setResources] = useState([]);
@@ -68,6 +63,13 @@ const AdminDashboard = () => {
     const [foodDiningOptions, setFoodDiningOptions] = useState([]);
     const [foodOperatingHours, setFoodOperatingHours] = useState('');
     const [foodMenuItems, setFoodMenuItems] = useState([]);
+    const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
+    const [showQRScanner, setShowQRScanner] = useState(false);
+
+    const showToast = (message, type = 'success') => {
+        setToast({ show: true, message, type });
+        setTimeout(() => setToast({ show: false, message: '', type: 'success' }), 3500);
+    };
 
     // --- All Effects ---
     useEffect(() => {
@@ -82,7 +84,8 @@ const AdminDashboard = () => {
                     id: item._id, name: item.buildingName, type: 'Accommodation', accType: item.type,
                     capacity: item.bedrooms, currentOccupancy: 0, status: item.status || 'Available',
                     price: item.price, bathrooms: item.bathrooms, size: item.size, distance: item.distance,
-                    description: item.description, amenities: item.amenities ? item.amenities.join(', ') : '',
+                    description: item.description,
+                    amenities: Array.isArray(item.amenities) ? item.amenities.join(', ') : (item.amenities || ''),
                     contactPhone: item.contactPhone, contactEmail: item.contactEmail, images: item.images || (item.image ? [item.image] : [])
                 })) : [];
                 const formattedTrans = Array.isArray(transRes.data) ? transRes.data.map(item => ({
@@ -100,30 +103,32 @@ const AdminDashboard = () => {
                 setLivingItems([...formattedAcc, ...formattedTrans, ...formattedFood]);
             } catch (error) { 
                 console.error("Error fetching living items:", error);
-                const formattedAcc = mockAccommodations.map(item => ({
-                    id: item.id, name: item.title, type: 'Accommodation', accType: item.type,
-                    capacity: item.bedrooms, currentOccupancy: 0, status: 'Available',
-                    price: item.price, bathrooms: item.bathrooms, size: item.size, distance: item.location,
-                    description: item.description, amenities: item.amenities ? item.amenities.join(', ') : '',
-                    images: [item.image]
-                }));
-                const formattedTrans = mockTransportation.map(item => ({
-                    id: item.id, name: item.vehicleName, type: 'Transportation', capacity: 40,
-                    currentOccupancy: 0, status: item.status || 'Active',
-                    startLocation: item.startLocation, endLocation: item.endLocation, startTime: item.startTime,
-                    ticketPrice: item.ticketPrice, duration: item.duration, vehicleName: item.vehicleName
-                }));
-                const formattedFood = mockFood.map(item => ({
-                    id: item.id, name: item.name, type: 'Food', locationType: 'On Campus',
-                    availableMeals: ['Breakfast', 'Lunch'], diningOptions: ['Dine-in', 'Takeaway'],
-                    description: 'Delicious meals for students.', location: item.distance,
-                    images: [item.image], status: 'Active'
-                }));
-                setLivingItems([...formattedAcc, ...formattedTrans, ...formattedFood]);
+                setLivingItems([]);
             }
         };
+        const fetchResourcesFromServer = async () => {
+            try {
+                console.log('Fetching resources from: http://localhost:5001/api/resources');
+                const { data } = await axios.get('http://localhost:5001/api/resources');
+                if (Array.isArray(data)) {
+                    setResources(data.map(r => ({
+                        id: r._id, name: r.name, category: r.category,
+                        location: `${r.building}, Floor ${r.floor}`, availableSeats: r.availableSeats,
+                        totalSeats: r.capacity, status: r.availableSeats === 0 ? 'Full' : r.availableSeats < (r.capacity * 0.2) ? 'Filling Fast' : 'Available',
+                        locationId: r.locationId, building: r.building, floor: r.floor, operatingHours: r.operatingHours
+                    })));
+                } else {
+                    setResources([]);
+                }
+            } catch (error) { console.error("Error fetching resources:", error); setResources([]); }
+        };
         fetchLivingItems();
+        if (activeTab === 'resources') {
+            fetchResourcesFromServer();
+        }
+    }, [activeTab]);
 
+    useEffect(() => {
         const fetchStudyGroups = async () => {
             try {
                 const { data } = await axios.get('/api/study-groups');
@@ -137,49 +142,34 @@ const AdminDashboard = () => {
                 } else {
                     setStudyGroups([]);
                 }
-                fetchStudyGroups();
             } catch (error) { 
                 console.error("Error fetching study groups:", error); 
-                setStudyGroups(mockStudyGroups); // Use local mock
+                setStudyGroups([]); 
             }
         };
         fetchStudyGroups();
-
-        const fetchResourcesFromServer = async () => {
-            try {
-                const { data } = await axios.get('/api/resources');
-                if (Array.isArray(data)) {
-                    setResources(data.map(r => ({
-                        id: r._id, name: r.name, category: r.category,
-                        location: `${r.building}, Floor ${r.floor}`, availableSeats: r.availableSeats,
-                        totalSeats: r.capacity, status: r.availableSeats === 0 ? 'Full' : r.availableSeats < (r.capacity * 0.2) ? 'Filling Fast' : 'Available',
-                        locationId: r.locationId, building: r.building, floor: r.floor, operatingHours: r.operatingHours
-                    })));
-                } else {
-                    setResources([]);
-                }
-            } catch (error) { console.error("Error fetching resources:", error); setResources([]); }
-        };
-        fetchResourcesFromServer();
+        const intervalId = setInterval(fetchStudyGroups, 10000);
+        return () => clearInterval(intervalId);
     }, []);
+
 
     useEffect(() => {
         if (!userInfo?.token) return;
         const fetchBookings = async () => {
             try {
-                if (!userInfo?.token) return;
                 const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
-                const { data } = await axios.get('/api/resource-bookings', config);
+                const { data } = await axios.get('http://localhost:5001/api/resource-bookings', config);
+                console.log('Admin: Fetched Bookings:', data);
                 setResourceBookings(Array.isArray(data) ? data : []);
-            } catch (error) { console.error("Error fetching bookings:", error); setResourceBookings([]); }
+            } catch (error) { 
+                console.error("Admin: Error fetching bookings:", error); 
+                setResourceBookings([]); 
+            }
         };
-        fetchBookings();
-        const socket = io();
-        socket.on('booking_created', (nb) => setResourceBookings(p => [nb, ...p]));
-        socket.on('booking_updated', (ub) => setResourceBookings(p => p.map(b => b._id === ub._id ? ub : b)));
-        socket.on('booking_deleted', (id) => setResourceBookings(p => p.filter(b => b._id !== id)));
-        return () => socket.disconnect();
-    }, [userInfo]);
+        if (activeTab === 'resources') {
+            fetchBookings();
+        }
+    }, [userInfo, activeTab]);
 
     useEffect(() => {
         const fetchEvents = async () => {
@@ -203,14 +193,16 @@ const AdminDashboard = () => {
         const fetchUsers = async () => {
             try {
                 const { data } = await axios.get('/api/users');
-                setUsers(Array.isArray(data) ? data : (mockUsers || []));
+                setUsers(Array.isArray(data) ? data : []);
             } catch (error) { 
                 console.error("Error fetching users:", error); 
-                setUsers(mockUsers || []);
+                setUsers([]);
             }
         };
         fetchUsers();
     }, []);
+
+
 
     useEffect(() => {
         if (livingModal.show && livingModal.mode === 'edit' && livingModal.item) {
@@ -285,10 +277,6 @@ const AdminDashboard = () => {
     const handleDelete = async (id) => {
         if (window.confirm('Are you sure you want to delete this resource?')) {
             try {
-                if (!userInfo?.token) {
-                    alert('Session expired. Please log in again.');
-                    return;
-                }
                 if (!userInfo?.token) return;
                 const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
                 await axios.delete(`/api/resources/${id}`, config);
@@ -329,18 +317,16 @@ const AdminDashboard = () => {
         };
 
         try {
-            if (!userInfo?.token) {
-                alert('Session expired. Please log in again.');
-                return;
-            }
             const config = {
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${userInfo.token}`
+                    Authorization: `Bearer ${userInfo?.token}`
                 }
             };
+            
             if (editModal.mode === 'add') {
-                const { data } = await axios.post('/api/resources', resourceData, config);
+                console.log('Creating resource at: http://localhost:5001/api/resources', resourceData);
+                const { data } = await axios.post('http://localhost:5001/api/resources', resourceData, config);
                 const newDoc = {
                     id: data._id,
                     name: data.name,
@@ -355,10 +341,11 @@ const AdminDashboard = () => {
                     operatingHours: data.operatingHours
                 };
                 setResources([newDoc, ...resources]);
+                showToast('✅ Resource created successfully!');
             } else {
-                if (!userInfo?.token) return;
-                const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
-                const { data } = await axios.put(`/api/resources/${editModal.resource.id}`, resourceData, config);
+                const config = { headers: { Authorization: `Bearer ${userInfo?.token}` } };
+                console.log('Updating resource at: http://localhost:5001/api/resources/' + editModal.resource.id, resourceData);
+                const { data } = await axios.put(`http://localhost:5001/api/resources/${editModal.resource.id}`, resourceData, config);
                 const updatedDoc = {
                     id: data._id,
                     name: data.name,
@@ -373,11 +360,13 @@ const AdminDashboard = () => {
                     operatingHours: data.operatingHours
                 };
                 setResources(resources.map(r => r.id === editModal.resource.id ? updatedDoc : r));
+                showToast('✅ Resource updated successfully!');
             }
             setEditModal({ show: false, mode: 'add', resource: null });
         } catch (error) {
             console.error("Error saving resource:", error);
-            alert("Failed to save resource.");
+            const message = error.response?.data?.message || error.message;
+            alert("Failed to save resource: " + message);
         }
     };
 
@@ -402,8 +391,11 @@ const AdminDashboard = () => {
             image: imageBase64
         };
 
+        const config = { headers: { Authorization: `Bearer ${userInfo?.token}` } };
+        console.log('Sending study data:', studyData);
+        console.log('Using config:', config);
+
         try {
-            const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
             if (studyModal.mode === 'add') {
                 const { data } = await axios.post('/api/study-groups', studyData, config);
                 const newDoc = {
@@ -423,8 +415,6 @@ const AdminDashboard = () => {
                 };
                 setStudyGroups([newDoc, ...studyGroups]);
             } else {
-                if (!userInfo?.token) return;
-                const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
                 const { data } = await axios.put(`/api/study-groups/${studyModal.group.id}`, studyData, config);
                 setStudyGroups(studyGroups.map(g => g.id === studyModal.group.id ? {
                     ...g,
@@ -437,20 +427,21 @@ const AdminDashboard = () => {
             setStudyModal({ show: false, mode: 'add', group: null });
         } catch (error) {
             console.error('Error saving study group:', error);
-            alert('Failed to save study group.');
+            const message = error.response?.data?.message || error.message;
+            alert('Failed to save study group: ' + message);
         }
     };
 
     const handleDeleteStudyGroup = async (id) => {
         if (window.confirm('Are you sure you want to delete this study group?')) {
             try {
-                if (!userInfo?.token) return;
-                const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
+                const config = { headers: { Authorization: `Bearer ${userInfo?.token}` } };
                 await axios.delete(`/api/study-groups/${id}`, config);
                 setStudyGroups(studyGroups.filter(g => g.id !== id));
             } catch (error) {
                 console.error("Error deleting study group:", error);
-                alert('Failed to delete study group.');
+                const message = error.response?.data?.message || error.message;
+                alert('Failed to delete study group: ' + message);
             }
         }
     };
@@ -485,7 +476,7 @@ const AdminDashboard = () => {
         };
 
         try {
-            const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
+            const config = userInfo?.token ? { headers: { Authorization: `Bearer ${userInfo.token}` } } : {};
             if (eventModal.mode === 'add') {
                 const { data } = await axios.post('/api/events', eventData, config);
                 const newDoc = {
@@ -496,8 +487,6 @@ const AdminDashboard = () => {
                 };
                 setEvents([newDoc, ...events]);
             } else {
-                if (!userInfo?.token) return;
-                const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
                 const { data } = await axios.put(`/api/events/${eventModal.event.id}`, eventData, config);
                 const updatedDoc = {
                     id: data._id,
@@ -514,11 +503,11 @@ const AdminDashboard = () => {
         }
     };
 
+
     const handleDeleteEvent = async (id) => {
         if (window.confirm('Are you sure you want to delete this event?')) {
             try {
-                if (!userInfo?.token) return;
-                const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
+                const config = userInfo?.token ? { headers: { Authorization: `Bearer ${userInfo.token}` } } : {};
                 await axios.delete(`/api/events/${id}`, config);
                 setEvents(events.filter(ev => ev.id !== id));
             } catch (error) {
@@ -560,13 +549,11 @@ const AdminDashboard = () => {
                 };
 
                 let data;
-                if (!userInfo?.token) return;
-                const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
                 if (livingModal.mode === 'add') {
-                    const response = await axios.post('/api/accommodations', newDoc, config);
+                    const response = await axios.post('/api/accommodations', newDoc);
                     data = response.data;
                 } else {
-                    const response = await axios.put(`/api/accommodations/${livingModal.item.id}`, newDoc, config);
+                    const response = await axios.put(`/api/accommodations/${livingModal.item.id}`, newDoc);
                     data = response.data;
                 }
 
@@ -582,7 +569,7 @@ const AdminDashboard = () => {
                     size: data.size,
                     distance: data.distance,
                     description: data.description,
-                    amenities: data.amenities ? data.amenities.join(', ') : '',
+                    amenities: Array.isArray(data.amenities) ? data.amenities.join(', ') : (data.amenities || ''),
                     contactPhone: data.contactPhone,
                     contactEmail: data.contactEmail,
                     status: data.status,
@@ -591,8 +578,10 @@ const AdminDashboard = () => {
 
                 if (livingModal.mode === 'add') {
                     setLivingItems([localAdminDoc, ...livingItems]);
+                    showToast('✅ Accommodation added successfully!');
                 } else {
                     setLivingItems(livingItems.map(l => l.id === livingModal.item.id ? localAdminDoc : l));
+                    showToast('✅ Accommodation updated successfully!');
                 }
                 // Close modal only on success
                 setLivingModal({ show: false, mode: 'add', item: null, type: 'Accommodation' });
@@ -617,13 +606,11 @@ const AdminDashboard = () => {
                 };
 
                 let data;
-                if (!userInfo?.token) return;
-                const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
                 if (livingModal.mode === 'add') {
-                    const response = await axios.post('/api/transportation', transDoc, config);
+                    const response = await axios.post('/api/transportation', transDoc);
                     data = response.data;
                 } else {
-                    const response = await axios.put(`/api/transportation/${livingModal.item.id}`, transDoc, config);
+                    const response = await axios.put(`/api/transportation/${livingModal.item.id}`, transDoc);
                     data = response.data;
                 }
 
@@ -644,8 +631,10 @@ const AdminDashboard = () => {
 
                 if (livingModal.mode === 'add') {
                     setLivingItems([localAdminDoc, ...livingItems]);
+                    showToast('✅ Transportation route added successfully!');
                 } else {
                     setLivingItems(livingItems.map(l => l.id === livingModal.item.id ? localAdminDoc : l));
+                    showToast('✅ Transportation route updated successfully!');
                 }
                 setLivingModal({ show: false, mode: 'add', item: null, type: 'Accommodation' });
             } catch (error) {
@@ -669,13 +658,11 @@ const AdminDashboard = () => {
                 };
 
                 let data;
-                if (!userInfo?.token) return;
-                const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
                 if (livingModal.mode === 'add') {
-                    const response = await axios.post('/api/food-services', foodDoc, config);
+                    const response = await axios.post('/api/food-services', foodDoc);
                     data = response.data;
                 } else {
-                    const response = await axios.put(`/api/food-services/${livingModal.item.id}`, foodDoc, config);
+                    const response = await axios.put(`/api/food-services/${livingModal.item.id}`, foodDoc);
                     data = response.data;
                 }
 
@@ -698,8 +685,10 @@ const AdminDashboard = () => {
 
                 if (livingModal.mode === 'add') {
                     setLivingItems([localAdminDoc, ...livingItems]);
+                    showToast('✅ Food & Dining service added successfully!');
                 } else {
                     setLivingItems(livingItems.map(l => l.id === livingModal.item.id ? localAdminDoc : l));
+                    showToast('✅ Food & Dining service updated successfully!');
                 }
                 setLivingModal({ show: false, mode: 'add', item: null, type: 'Accommodation' });
                 // Reset state
@@ -722,28 +711,29 @@ const AdminDashboard = () => {
 
     const handleDeleteLiving = async (item) => {
         if (window.confirm('Are you sure you want to delete this service?')) {
-            if (!userInfo?.token) return;
-            const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
             if (item.type === 'Accommodation') {
                 try {
-                    await axios.delete(`/api/accommodations/${item.id}`, config);
+                    await axios.delete(`/api/accommodations/${item.id}`);
                     setLivingItems(livingItems.filter(l => l.id !== item.id));
+                    showToast('🗑️ Accommodation deleted.');
                 } catch (error) {
                     console.error("Error deleting accommodation:", error);
                     alert("Failed to delete accommodation.");
                 }
             } else if (item.type === 'Transportation') {
                 try {
-                    await axios.delete(`/api/transportation/${item.id}`, config);
+                    await axios.delete(`/api/transportation/${item.id}`);
                     setLivingItems(livingItems.filter(l => l.id !== item.id));
+                    showToast('🗑️ Transportation route deleted.');
                 } catch (error) {
                     console.error("Error deleting transportation:", error);
                     alert("Failed to delete transportation service.");
                 }
             } else if (item.type === 'Food') {
                 try {
-                    await axios.delete(`/api/food-services/${item.id}`, config);
+                    await axios.delete(`/api/food-services/${item.id}`);
                     setLivingItems(livingItems.filter(l => l.id !== item.id));
+                    showToast('🗑️ Food service deleted.');
                 } catch (error) {
                     console.error("Error deleting food service:", error);
                     alert("Failed to delete food service.");
@@ -754,6 +744,8 @@ const AdminDashboard = () => {
         }
     };
 
+
+
     const toggleLivingStatus = async (item) => {
         if (item.type !== 'Accommodation') return;
 
@@ -763,7 +755,7 @@ const AdminDashboard = () => {
         setLivingItems(livingItems.map(l => l.id === item.id ? { ...l, status: newStatus } : l));
 
         try {
-            const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
+            const config = userInfo?.token ? { headers: { Authorization: `Bearer ${userInfo.token}` } } : {};
             await axios.put(`/api/accommodations/${item.id}`, { status: newStatus }, config);
         } catch (error) {
             console.error("Error toggling accommodation status:", error);
@@ -831,14 +823,11 @@ const AdminDashboard = () => {
         doc.save(fileName);
     };
 
-    const handleDeleteUser = async (userId) => {
-        if (window.confirm('Are you sure you want to permanently delete this user?')) {
+    const handleDeleteUser = async (id) => {
+        if (window.confirm('Are you sure you want to delete this user?')) {
             try {
-                if (!userInfo?.token) return;
-                if (!userInfo?.token) return;
-                const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
-                await axios.delete(`/api/users/${userId}`, config);
-                setUsers(users.filter(u => u._id !== userId));
+                await axios.delete(`/api/users/${id}`);
+                setUsers(users.filter(u => u._id !== id));
             } catch (error) {
                 console.error("Error deleting user:", error);
                 alert("Failed to delete user.");
@@ -852,12 +841,11 @@ const AdminDashboard = () => {
         const userData = Object.fromEntries(formData.entries());
 
         try {
-            const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
             if (userModal.mode === 'add') {
-                const { data } = await axios.post('/api/users', userData, config);
+                const { data } = await axios.post('/api/users', userData);
                 setUsers([data, ...users]);
             } else {
-                const { data } = await axios.put(`/api/users/${userModal.user._id}`, userData, config);
+                const { data } = await axios.put(`/api/users/${userModal.user._id}`, userData);
                 setUsers(users.map(u => u._id === userModal.user._id ? { ...u, ...data } : u));
             }
             setUserModal({ show: false, mode: 'add', user: null });
@@ -895,19 +883,17 @@ const AdminDashboard = () => {
     };
 
     const handleManageMaterials = async (groupId, groupName) => {
+        // Open modal immediately to show responsiveness
+        setMaterialModal({ show: true, groupId, groupName, materials: [] });
         setLoadingMaterials(true);
         try {
-            if (!userInfo?.token) {
-                alert('Session expired. Please log in again.');
-                return;
-            }
-            const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
+            // Attempt to fetch materials (public access)
+            const config = userInfo?.token ? { headers: { Authorization: `Bearer ${userInfo.token}` } } : {};
             const { data } = await axios.get(`/api/study-materials/${groupId}`, config);
-            setMaterialModal({ show: true, groupId, groupName, materials: data });
+            setMaterialModal(prev => ({ ...prev, materials: Array.isArray(data) ? data : [] }));
         } catch (error) {
             console.error("Error fetching materials:", error);
-            const errMsg = error.response ? error.response.data.message : error.message;
-            alert(`Failed to fetch materials: ${errMsg}`);
+            setMaterialModal(prev => ({ ...prev, materials: [] }));
         } finally {
             setLoadingMaterials(false);
         }
@@ -915,24 +901,45 @@ const AdminDashboard = () => {
 
     const handleDeleteMaterial = async (materialId) => {
         if (window.confirm('Are you sure you want to permanently delete this material?')) {
+            // Optimistic update: Remove from UI immediately
+            setMaterialModal(prev => ({
+                ...prev,
+                materials: prev.materials.filter(m => m._id !== materialId)
+            }));
+
             try {
-                if (!userInfo?.token) return;
                 if (!userInfo?.token) return;
                 const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
                 await axios.delete(`/api/study-materials/${materialId}`, config);
-                setMaterialModal(prev => ({
-                    ...prev,
-                    materials: prev.materials.filter(m => m._id !== materialId)
-                }));
+                showToast('Material removed successfully', 'success');
             } catch (error) {
                 console.error("Error deleting material:", error);
-                alert("Failed to delete material.");
+                alert("Failed to delete material. It might still exist.");
+                // Optional: Re-fetch materials if delete fails to sync UI
+                handleManageMaterials(materialModal.groupId, materialModal.groupName);
             }
         }
     };
 
+
+
     return (
         <div className="min-h-screen bg-gradient-to-br from-blue-50/80 via-white to-blue-50/80 flex">
+
+            {/* Toast Notification */}
+            {toast.show && (
+                <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-3 px-6 py-4 rounded-2xl shadow-2xl text-white font-bold text-sm animate-bounce-in transition-all ${
+                    toast.type === 'success'
+                        ? 'bg-gradient-to-r from-emerald-500 to-teal-500 shadow-emerald-500/30'
+                        : 'bg-gradient-to-r from-rose-500 to-red-500 shadow-rose-500/30'
+                }`}>
+                    <span className="text-lg">{toast.type === 'success' ? '🎉' : '⚠️'}</span>
+                    {toast.message}
+                </div>
+            )}
+
+
+
             {/* Sidebar */}
             <div className="w-64 bg-slate-900 text-white flex flex-col fixed h-full z-20">
                 <div className="p-6">
@@ -957,6 +964,7 @@ const AdminDashboard = () => {
                     >
                         <GraduationCap className="w-4 h-4" /> Study Groups
                     </button>
+
                     <button
                         onClick={() => setActiveTab('events')}
                         className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all ${activeTab === 'events' ? 'bg-indigo-600 shadow-md shadow-indigo-500/20 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
@@ -983,6 +991,7 @@ const AdminDashboard = () => {
                     >
                         <Activity className="w-4 h-4" /> System Analytics
                     </button>
+
                 </div>
 
                 <div className="p-4 border-t border-slate-800">
@@ -995,6 +1004,9 @@ const AdminDashboard = () => {
             {/* Main Content Area */}
             <div className="flex-1 ml-64 p-8 xl:p-12 bg-gradient-to-b from-blue-50/80 via-white to-blue-50/80 min-h-screen">
                 <div className="max-w-6xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
+
+
+
 
                     {activeTab === 'resources' && (
                         <>
@@ -1016,6 +1028,16 @@ const AdminDashboard = () => {
                                         />
                                     </div>
                                     <button
+                                        onClick={() => setShowQRScanner(!showQRScanner)}
+                                        className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm shadow-lg transition-all ${
+                                            showQRScanner 
+                                            ? 'bg-rose-500 text-white shadow-rose-500/20 hover:bg-rose-600' 
+                                            : 'bg-emerald-600 text-white shadow-emerald-600/20 hover:bg-emerald-700'
+                                        }`}
+                                    >
+                                        <QrCode className="w-4 h-4" /> {showQRScanner ? 'Close Scanner' : 'Scan QR'}
+                                    </button>
+                                    <button
                                         onClick={() => {
                                             setEditModal({ show: true, mode: 'add', resource: null });
                                             setResourceImage('');
@@ -1026,6 +1048,13 @@ const AdminDashboard = () => {
                                     </button>
                                 </div>
                             </div>
+
+                            {/* QR Scanner Section */}
+                            {showQRScanner && (
+                                <div className="mb-10 bg-white/40 backdrop-blur-md p-8 rounded-[2.5rem] border border-white/40 shadow-xl animate-in slide-in-from-top-4 duration-500">
+                                    <AdminQRScanner />
+                                </div>
+                            )}
 
                             {/* Resource Stats */}
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -1121,7 +1150,7 @@ const AdminDashboard = () => {
                                                                 onClick={() => setExpandedResourceId(expandedResourceId === resource.id ? null : resource.id)}
                                                                 className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-700 transition-colors"
                                                             >
-                                                                {resourceBookings?.filter(b => String(b.resourceId) === String(resource.id)).length || 0} Bookings
+                                                                {resourceBookings?.filter(b => (b.resourceId?._id || b.resourceId) === resource.id).length || 0} Bookings
                                                                 {expandedResourceId === resource.id ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
                                                             </button>
                                                         </td>
@@ -1159,7 +1188,7 @@ const AdminDashboard = () => {
                                                                     <div className="bg-slate-50 px-6 py-3 border-b border-slate-200 flex items-center justify-between">
                                                                         <h4 className="text-xs font-black uppercase tracking-widest text-slate-400">Current Reservations</h4>
                                                                         <span className="text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">
-                                                                            {resourceBookings?.filter(b => String(b.resourceId) === String(resource.id)).length || 0} Active
+                                                                            {resourceBookings?.filter(b => (b.resourceId?._id || b.resourceId) === resource.id).length || 0} Total
                                                                         </span>
                                                                     </div>
                                                                     <div className="overflow-x-auto">
@@ -1169,12 +1198,13 @@ const AdminDashboard = () => {
                                                                                     <th className="px-6 py-3 font-bold text-slate-600">User Details</th>
                                                                                     <th className="px-6 py-3 font-bold text-slate-600 text-center">Contact</th>
                                                                                     <th className="px-6 py-3 font-bold text-slate-600 text-center">Seats</th>
+                                                                                    <th className="px-6 py-3 font-bold text-slate-600 text-center">Status</th>
                                                                                     <th className="px-6 py-3 font-bold text-slate-600">Date</th>
                                                                                     <th className="px-6 py-3 font-bold text-slate-600 text-right">Time Slot</th>
                                                                                 </tr>
                                                                             </thead>
                                                                             <tbody className="divide-y divide-slate-50">
-                                                                                {resourceBookings?.filter(b => String(b.resourceId) === String(resource.id)).map((booking) => (
+                                                                                {resourceBookings?.filter(b => (b.resourceId?._id || b.resourceId) === resource.id).map((booking) => (
                                                                                     <tr key={booking._id} className="hover:bg-slate-50/50 transition-colors">
                                                                                         <td className="px-6 py-4">
                                                                                             <div className="flex items-center gap-3">
@@ -1200,6 +1230,16 @@ const AdminDashboard = () => {
                                                                                                 {booking.seats} Seats
                                                                                             </span>
                                                                                         </td>
+                                                                                        <td className="px-6 py-4 text-center">
+                                                                                            <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                                                                                                booking.status === 'Cancelled' ? 'bg-red-100 text-red-700' :
+                                                                                                booking.status === 'Checked-in' ? 'bg-indigo-100 text-indigo-700' :
+                                                                                                booking.status === 'Expired' ? 'bg-rose-100 text-rose-700' :
+                                                                                                'bg-emerald-100 text-emerald-700'
+                                                                                            }`}>
+                                                                                                {booking.status === 'Confirmed' ? 'CONFIRMED' : booking.status === 'Checked-in' ? 'CHECKED-IN' : booking.status}
+                                                                                            </span>
+                                                                                        </td>
                                                                                         <td className="px-6 py-4">
                                                                                             <div className="flex flex-col items-start gap-1">
                                                                                                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
@@ -1215,7 +1255,7 @@ const AdminDashboard = () => {
                                                                                         </td>
                                                                                     </tr>
                                                                                 ))}
-                                                                                {(!resourceBookings || resourceBookings.filter(b => String(b.resourceId) === String(resource.id)).length === 0) && (
+                                                                                {(!resourceBookings || resourceBookings.filter(b => (b.resourceId?._id || b.resourceId) === resource.id).length === 0) && (
                                                                                     <tr>
                                                                                         <td colSpan="5" className="px-6 py-8 text-center text-slate-400 italic">No data available</td>
                                                                                     </tr>
@@ -1347,7 +1387,7 @@ const AdminDashboard = () => {
                                             ))}
                                             {filteredStudyGroups.length === 0 && (
                                                 <tr>
-                                                    <td colSpan="6" className="py-12 text-center text-slate-400 font-medium">No study groups found matching "{searchQuery}"</td>
+                                                    <td colSpan="8" className="py-12 text-center text-slate-400 font-medium">No study groups available</td>
                                                 </tr>
                                             )}
                                         </tbody>
@@ -1759,7 +1799,7 @@ const AdminDashboard = () => {
                                                         </button>
                                                     </td>
                                                     <td className="px-6 py-4 text-right">
-                                                        <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                        <div className="flex items-center justify-end gap-2">
                                                             <button
                                                                 onClick={() => setLivingModal({ show: true, mode: 'edit', item: item, type: item.type })}
                                                                 className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
@@ -1878,13 +1918,7 @@ const AdminDashboard = () => {
                                                         <td className="px-6 py-4 text-sm text-slate-500">{joined}</td>
                                                         <td className="px-6 py-4 text-right">
                                                             <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                                <button
-                                                                    onClick={() => setUserModal({ show: true, mode: 'edit', user })}
-                                                                    className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
-                                                                    title="Edit user"
-                                                                >
-                                                                    <Edit2 className="w-4 h-4" />
-                                                                </button>
+
                                                                 <button
                                                                     onClick={() => handleDeleteUser(user._id)}
                                                                     className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
@@ -2261,7 +2295,16 @@ const AdminDashboard = () => {
                                         <div className="flex text-sm text-slate-600">
                                             <label className="relative cursor-pointer bg-white rounded-md font-bold text-indigo-600 hover:text-indigo-500">
                                                 <span>{eventModal.event?.image ? 'Change photo' : 'Upload a photo'}</span>
-                                                <input name="imageFile" type="file" accept="image/*" className="sr-only" />
+                                                <input name="imageFile" type="file" accept="image/*" className="sr-only" onChange={(e) => {
+                                                    const file = e.target.files[0];
+                                                    if (file) {
+                                                        const reader = new FileReader();
+                                                        reader.onloadend = () => {
+                                                            setEventModal(prev => ({ ...prev, event: { ...prev.event, image: reader.result } }));
+                                                        };
+                                                        reader.readAsDataURL(file);
+                                                    }
+                                                }} />
                                             </label>
                                             <p className="pl-1">or drag and drop</p>
                                         </div>
@@ -2361,12 +2404,11 @@ const AdminDashboard = () => {
                                             <label className="block text-xs font-black uppercase text-slate-400 mb-1">Contact Phone</label>
                                             <input 
                                                 name="contactPhone" 
+                                                type="text"
                                                 defaultValue={livingModal.item?.contactPhone || ''} 
                                                 required 
-                                                pattern="[0-9]{10}"
                                                 maxLength="10"
-                                                minLength="10"
-                                                title="Please enter a 10-digit phone number"
+                                                onInput={(e) => { e.target.value = e.target.value.replace(/[^0-9]/g, ''); }}
                                                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none" 
                                                 placeholder="e.g. 0771234567" 
                                             />
@@ -2616,10 +2658,11 @@ const AdminDashboard = () => {
                                                 <label className="block text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Phone</label>
                                                 <input 
                                                     name="phone"
+                                                    type="text"
                                                     defaultValue={livingModal.item?.phone || ''}
                                                     required 
-                                                    pattern="[0-9]{10}"
-                                                    title="Please enter a 10-digit phone number"
+                                                    maxLength="10"
+                                                    onInput={(e) => { e.target.value = e.target.value.replace(/[^0-9]/g, ''); }}
                                                     className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" 
                                                     placeholder="0771234567" 
                                                 />
@@ -2978,7 +3021,7 @@ const AdminDashboard = () => {
                                     <Loader2 className="w-10 h-10 text-indigo-600 animate-spin" />
                                     <p className="text-slate-400 font-black text-xs uppercase tracking-widest">Fetching Study Materials...</p>
                                 </div>
-                            ) : materialModal.materials.length === 0 ? (
+                            ) : (!materialModal.materials || !Array.isArray(materialModal.materials) || materialModal.materials.length === 0) ? (
                                 <div className="py-20 text-center">
                                     <div className="w-20 h-20 bg-slate-50 rounded-[2rem] flex items-center justify-center mx-auto mb-6">
                                         <Library className="w-10 h-10 text-slate-200" />
@@ -2989,7 +3032,7 @@ const AdminDashboard = () => {
                                 <div className="space-y-8">
                                     {/* Categorized Material Lists */}
                                     {['notes', 'papers', 'videos'].map(type => {
-                                        const items = materialModal.materials.filter(m => m.type === type);
+                                        const items = Array.isArray(materialModal.materials) ? materialModal.materials.filter(m => m.type === type) : [];
                                         if (items.length === 0) return null;
 
                                         return (
@@ -3011,31 +3054,45 @@ const AdminDashboard = () => {
 
                                                 <div className="grid grid-cols-1 gap-3">
                                                     {items.map(material => (
-                                                        <div key={material._id} className="p-4 bg-slate-50/50 border border-slate-100 rounded-3xl flex items-center justify-between hover:bg-white hover:border-indigo-100 hover:shadow-xl hover:shadow-indigo-500/5 transition-all duration-300 group/item">
+                                                        <div key={material._id} className="p-4 bg-slate-50/50 border border-slate-100 rounded-3xl flex items-center justify-between hover:bg-white hover:border-indigo-100 hover:shadow-xl hover:shadow-indigo-50/5 transition-all duration-300 group/item">
                                                             <div className="flex items-center gap-4">
-                                                                <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-sm text-slate-400 group-hover/item:text-indigo-600 transition-colors">
-                                                                    {type === 'videos' ? <Play className="w-5 h-5" /> : <ExternalLink className="w-5 h-5" />}
+                                                                <div className={`w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-sm transition-colors ${
+                                                                    type === 'videos' ? 'text-rose-500 group-hover/item:bg-rose-50' : 
+                                                                    type === 'notes' ? 'text-indigo-500 group-hover/item:bg-indigo-50' : 'text-purple-500 group-hover/item:bg-purple-50'
+                                                                }`}>
+                                                                    {type === 'videos' ? <Play className="w-5 h-5 fill-current" /> : 
+                                                                     type === 'notes' ? <BookOpen className="w-5 h-5" /> : <GraduationCap className="w-5 h-5" />}
                                                                 </div>
                                                                 <div>
-                                                                    <h5 className="font-bold text-slate-900 leading-none mb-1">{material.title}</h5>
-                                                                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">
-                                                                        Uploaded {new Date(material.createdAt).toLocaleDateString()}
-                                                                    </p>
+                                                                    <h5 className="font-bold text-slate-900 leading-none mb-1">{material?.title || 'Untitled'}</h5>
+                                                                    <div className="flex items-center gap-3">
+                                                                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">
+                                                                            Uploaded {material?.createdAt ? new Date(material.createdAt).toLocaleDateString() : 'N/A'}
+                                                                        </p>
+                                                                        {material?.author && (
+                                                                            <span className="text-[10px] font-bold text-indigo-400 bg-indigo-50 px-1.5 py-0.5 rounded italic">
+                                                                                By {material.author}
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
                                                                 </div>
                                                             </div>
                                                             
                                                             <div className="flex items-center gap-2">
                                                                 <a 
-                                                                    href={type === 'videos' ? material.link : material.fileData} 
+                                                                    href={type === 'videos' ? material?.link : material?.fileData} 
                                                                     target="_blank" 
                                                                     rel="noreferrer"
-                                                                    className="p-2.5 bg-white text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all shadow-sm"
+                                                                    className="p-2.5 bg-white text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all shadow-sm flex items-center gap-2 group/btn"
+                                                                    title="Open / View Content"
                                                                 >
-                                                                    <Monitor className="w-4 h-4" />
+                                                                    <ExternalLink className="w-4 h-4" />
+                                                                    <span className="text-[10px] font-black uppercase tracking-widest hidden group-hover/btn:inline">View</span>
                                                                 </a>
                                                                 <button 
-                                                                    onClick={() => handleDeleteMaterial(material._id)}
+                                                                    onClick={() => handleDeleteMaterial(material?._id)}
                                                                     className="p-2.5 bg-white text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all shadow-sm"
+                                                                    title="Delete Material"
                                                                 >
                                                                     <Trash2 className="w-4 h-4" />
                                                                 </button>

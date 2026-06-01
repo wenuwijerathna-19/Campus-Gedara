@@ -93,7 +93,12 @@ const AccommodationCard = ({ accommodation, onClick }) => {
 
                 <div className="flex items-center justify-between">
                     <div className="flex flex-wrap gap-2">
-                        {amenities.slice(0, 2).map((amenity, index) => (
+                        {(Array.isArray(amenities)
+                            ? amenities
+                            : typeof amenities === 'string' && amenities
+                                ? amenities.split(',').map(a => a.trim())
+                                : []
+                        ).slice(0, 2).map((amenity, index) => (
                             <span
                                 key={index}
                                 className="px-3 py-1.5 bg-slate-50 dark:bg-dark-bg text-slate-600 dark:text-dark-text-muted text-[10px] font-black uppercase tracking-tighter rounded-lg border border-slate-100 dark:border-slate-800"

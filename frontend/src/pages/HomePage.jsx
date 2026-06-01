@@ -98,7 +98,7 @@ const SavedItemCard = ({ item, typeIcon: TypeIcon, typeLabel }) => (
                         <span className="text-xs font-semibold text-gray-700 dark:text-dark-text-main">{item.rating}</span>
                      </>
                  ) : (
-                     <TypeIcon className="w-3 h-3 text-indigo-500 dark:text-dark-accent" />
+                     TypeIcon && <TypeIcon className="w-3 h-3 text-indigo-500 dark:text-dark-accent" />
                  )}
                  <span className="text-[10px] font-bold text-gray-400 dark:text-dark-text-muted/60 uppercase tracking-widest">{typeLabel}</span>
             </div>
@@ -117,6 +117,7 @@ const HomePage = () => {
     const [savedRestaurants, setSavedRestaurants] = useState([])
     const [savedAccommodations, setSavedAccommodations] = useState([])
     const [savedNotes, setSavedNotes] = useState([])
+    const [activeReminders, setActiveReminders] = useState([])
 
     useEffect(() => {
         const current = words[wordIndex]
@@ -157,9 +158,9 @@ const HomePage = () => {
                         id: r._id,
                         name: r.restaurantName,
                         type: r.locationType,
-                        rating: r.rating > 0 ? r.rating.toFixed(1) : 'New',
+                        rating: (r.rating && r.rating > 0) ? Number(r.rating).toFixed(1) : 'New',
                         operatingHours: r.operatingHours || 'Open',
-                        image: r.images?.[0] || 'https://images.unsplash.com/photo-1541544741938-0af808871cc0?auto=format&fit=crop&w=200&q=80',
+                        image: (r.images && r.images.length > 0) ? r.images[0] : 'https://images.unsplash.com/photo-1541544741938-0af808871cc0?auto=format&fit=crop&w=200&q=80',
                     }))
                 setSavedRestaurants(saved)
             } catch {
@@ -181,11 +182,11 @@ const HomePage = () => {
                     .filter(acc => userInfo.accommodationBookmarks.includes(acc._id))
                     .map(acc => ({
                         id: acc._id,
-                        name: acc.buildingName,
-                        location: `${acc.distance} miles`,
-                        price: `Rs. ${acc.price.toLocaleString()}`,
-                        type: acc.type,
-                        image: acc.image || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=200&q=80',
+                        name: acc.buildingName || 'Shared Accommodation',
+                        location: acc.distance ? `${acc.distance} miles` : 'On Campus',
+                        price: `Rs. ${Number(acc.price || 0).toLocaleString()}`,
+                        type: acc.type || 'Stay',
+                        image: (acc.images && acc.images.length > 0) ? acc.images[0] : (acc.image || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=200&q=80'),
                     }))
                 setSavedAccommodations(saved)
             } catch {
@@ -219,6 +220,23 @@ const HomePage = () => {
         }
         fetchSavedNotes()
     }, [userInfo?.noteBookmarks])
+
+    useEffect(() => {
+        const fetchReminders = async () => {
+            if (!userInfo?.token) {
+                setActiveReminders([])
+                return
+            }
+            try {
+                const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
+                const { data } = await axios.get('/api/lecture-reminders', config);
+                setActiveReminders(Array.isArray(data) ? data : []);
+            } catch {
+                setActiveReminders([])
+            }
+        }
+        fetchReminders()
+    }, [userInfo?.token])
 
     const stats = [
         { number: '12,000+', label: 'Active Students', icon: Users, color: 'bg-blue-100' },
@@ -407,7 +425,7 @@ const HomePage = () => {
                                 </Link>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                                {savedRestaurants.map(r => <SavedItemCard key={r.id} item={r} typeLabel="Restaurant" />)}
+                                {savedRestaurants.map(r => <SavedItemCard key={r.id} item={r} typeLabel="Restaurant" typeIcon={UtensilsCrossed} />)}
                             </div>
                         </div>
                     </section>
@@ -431,7 +449,7 @@ const HomePage = () => {
                                 </Link>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                                {savedAccommodations.map(acc => <SavedItemCard key={acc.id} item={acc} typeLabel="Stay" />)}
+                                {savedAccommodations.map(acc => <SavedItemCard key={acc.id} item={acc} typeLabel="Stay" typeIcon={Home} />)}
                             </div>
                         </div>
                     </section>
@@ -456,6 +474,55 @@ const HomePage = () => {
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                                 {savedNotes.map(note => <SavedItemCard key={note.id} item={note} typeLabel="Resources" typeIcon={FileText} />)}
+                            </div>
+                        </div>
+                    </section>
+                )}
+
+                {activeReminders.length > 0 && (
+                    <section className="py-14 px-4 sm:px-6 bg-gradient-to-br from-indigo-50 via-slate-50 to-white dark:from-dark-bg dark:to-dark-bg border-b border-indigo-100 dark:border-slate-800 transition-colors duration-500">
+                        <div className="max-w-5xl mx-auto">
+                            <div className="flex items-center justify-between mb-8">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-800 flex items-center justify-center shadow-md">
+                                        <Clock className="w-5 h-5 text-white" />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-2xl font-black text-gray-900 dark:text-dark-text-main uppercase tracking-tight italic">Active Reminders</h2>
+                                        <p className="text-sm text-gray-500 dark:text-dark-text-muted font-medium">Your upcoming academic goals</p>
+                                    </div>
+                                </div>
+                                <Link to="/study" className="flex items-center gap-2 text-sm font-bold text-indigo-600 dark:text-dark-accent bg-white dark:bg-dark-card px-4 py-2 rounded-xl border border-indigo-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all">
+                                    <Clock className="w-4 h-4" /> Go to Hub
+                                </Link>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                                {activeReminders.slice(0, 3).map(reminder => (
+                                    <Link
+                                        key={reminder._id}
+                                        to="/study"
+                                        className="group relative bg-white dark:bg-dark-card p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 block overflow-hidden"
+                                    >
+                                        <div className="absolute top-0 left-0 w-1 h-full bg-indigo-500" />
+                                        <div className="flex items-center justify-between mb-3">
+                                            <span className={`px-2 py-0.5 rounded-md text-[8px] font-black uppercase tracking-widest border ${
+                                                reminder.academicType === 'Assignment' ? 'bg-indigo-50 text-indigo-600 border-indigo-100' :
+                                                reminder.academicType === 'Mid Exam' ? 'bg-rose-50 text-rose-600 border-rose-100' :
+                                                'bg-amber-50 text-amber-600 border-amber-100'
+                                            }`}>
+                                                {reminder.academicType}
+                                            </span>
+                                            <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest">{reminder.moduleCode}</span>
+                                        </div>
+                                        <h4 className="font-bold text-gray-900 dark:text-dark-text-main text-sm mb-2 truncate group-hover:text-indigo-600 transition-colors">
+                                            {reminder.lectureTitle || 'Study Session'}
+                                        </h4>
+                                        <div className="flex items-center gap-2 text-[11px] font-bold text-slate-400">
+                                            <Clock className="w-3.5 h-3.5" />
+                                            {new Date(reminder.reminderTime).toLocaleDateString('en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                        </div>
+                                    </Link>
+                                ))}
                             </div>
                         </div>
                     </section>

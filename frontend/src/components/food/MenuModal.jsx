@@ -1,5 +1,5 @@
 import { useState, useContext } from 'react'
-import { X, MapPin, Star, Clock, DollarSign, Phone, Mail } from 'lucide-react'
+import { X, MapPin, Star, Clock, DollarSign, Phone, Mail, Trash2 } from 'lucide-react'
 import axios from 'axios'
 import { AuthContext } from '../../context/AuthContext'
 
@@ -35,6 +35,18 @@ const MenuModal = ({ restaurant, isOpen, onClose }) => {
             setIsSubmitting(false)
         }
     }
+
+    const handleDeleteReview = async (reviewId) => {
+        if (!window.confirm('Are you sure you want to delete your review?')) return;
+        try {
+            const { data } = await axios.delete(`/api/food-services/${id}/reviews/${reviewId}`, {
+                data: { userId: userInfo._id }
+            });
+            setLiveReviews(data.service.reviews);
+        } catch (error) {
+            alert(error.response?.data?.message || 'Failed to delete review');
+        }
+    };
 
     const handleWhatsAppContact = () => {
         if (!phone) return;
@@ -284,10 +296,21 @@ const MenuModal = ({ restaurant, isOpen, onClose }) => {
                                                         <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{new Date(rev.createdAt || Date.now()).toLocaleDateString()}</p>
                                                     </div>
                                                 </div>
-                                                <div className="flex gap-1 bg-amber-50 dark:bg-amber-900/10 px-3 py-1.5 rounded-xl border border-amber-100 dark:border-amber-900/20">
-                                                    {[1, 2, 3, 4, 5].map((star) => (
-                                                        <Star key={star} className={`w-3.5 h-3.5 ${rev.rating >= star ? 'text-amber-400 fill-amber-400' : 'text-slate-200 dark:text-slate-700'}`} />
-                                                    ))}
+                                                <div className="flex gap-3 items-center">
+                                                    <div className="flex gap-1 bg-amber-50 dark:bg-amber-900/10 px-3 py-1.5 rounded-xl border border-amber-100 dark:border-amber-900/20">
+                                                        {[1, 2, 3, 4, 5].map((star) => (
+                                                            <Star key={star} className={`w-3.5 h-3.5 ${rev.rating >= star ? 'text-amber-400 fill-amber-400' : 'text-slate-200 dark:text-slate-700'}`} />
+                                                        ))}
+                                                    </div>
+                                                    {userInfo?._id === rev.user && (
+                                                        <button 
+                                                            onClick={(e) => { e.stopPropagation(); handleDeleteReview(rev._id); }}
+                                                            className="text-slate-400 hover:text-rose-500 bg-white dark:bg-dark-bg p-2 rounded-xl transition-all hover:bg-rose-50 border border-slate-100 dark:border-slate-800 shadow-sm"
+                                                            title="Delete my review"
+                                                        >
+                                                            <Trash2 className="w-4 h-4" />
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </div>
                                             <p className="text-slate-600 dark:text-dark-text-muted font-bold leading-relaxed ml-16">{rev.comment}</p>

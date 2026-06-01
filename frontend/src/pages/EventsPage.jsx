@@ -6,7 +6,7 @@ import SectionHeader from '../components/shared/SectionHeader';
 import Card from '../components/shared/Card';
 import { useRecommendations } from '../contexts/RecommendationContext';
 import RecommendedSection from '../components/recommendations/RecommendedSection';
-import InterestsModal from '../components/recommendations/InterestsModal';
+import AIEventChatbox from '../components/recommendations/AIEventChatbox';
 import EventDetailsModal from '../components/events/EventDetailsModal';
 
 const EventsPage = () => {
@@ -106,7 +106,7 @@ const EventsPage = () => {
 
             {/* Main Content Area with requested Gradient */}
             <div className="flex-1 bg-gradient-to-br from-[#8ca0b3] via-[#cbdbe8] to-[#eaf2f7] dark:from-slate-900 dark:to-slate-800 pt-8 pb-20">
-                <InterestsModal />
+                <AIEventChatbox />
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
                 {/* Header Section */}
@@ -126,9 +126,6 @@ const EventsPage = () => {
                     <p className="text-xl text-gray-600 dark:text-dark-text-muted leading-relaxed mb-8">
                         Stay up to date with the latest workshops, competitions, and celebrations happening around the campus.
                     </p>
-                    <Link to="/" className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white dark:bg-dark-card text-pink-600 dark:text-dark-accent font-semibold shadow-sm border border-pink-100 dark:border-slate-800 hover:bg-pink-50 dark:hover:bg-dark-bg hover:border-pink-200 dark:hover:border-dark-accent hover:-translate-y-0.5 transition-all duration-300">
-                        <ArrowLeft className="w-4 h-4" /> Back to Home
-                    </Link>
                 </div>
 
                 {/* Registered Events Section (Dynamic) */}

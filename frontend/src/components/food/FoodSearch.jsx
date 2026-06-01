@@ -52,17 +52,17 @@ const FoodSearch = ({ onSearch, onFilterChange }) => {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8 pt-8 border-t border-slate-100 dark:border-slate-800 animate-in slide-in-from-top-2 duration-300">
                         <div>
                             <label className="block text-xs font-black uppercase tracking-widest text-slate-400 dark:text-dark-text-muted mb-3 ml-1">
-                                Dietary Choices
+                                Available Meals
                             </label>
                             <select
                                 value={filters.dietary}
                                 onChange={(e) => handleFilterChange('dietary', e.target.value)}
                                 className="w-full p-4 bg-slate-50 dark:bg-dark-bg border border-slate-100 dark:border-slate-800 rounded-2xl focus:ring-2 focus:ring-rose-500 dark:focus:ring-rose-400 outline-none font-bold text-slate-900 dark:text-dark-text-main appearance-none cursor-pointer"
                             >
-                                <option value="all">Any Preference</option>
-                                <option value="Vegetarian">Vegetarian Only</option>
-                                <option value="Vegan">Vegan Only</option>
-                                <option value="Gluten-Free">Gluten-Free</option>
+                                <option value="all">Any Meal</option>
+                                <option value="Breakfast">Breakfast</option>
+                                <option value="Lunch">Lunch</option>
+                                <option value="Dinner">Dinner</option>
                             </select>
                         </div>
 
